@@ -1,5 +1,5 @@
 import { JOB_KINDS, type JobKind, type JobSummary } from "@assma/shared";
-import type { Account } from "../platform/access.js";
+import type { Account } from "../platform/account.js";
 import { modelJobs } from "../platform/modelJobs.js";
 import * as projects from "../projects/project.repository.js";
 

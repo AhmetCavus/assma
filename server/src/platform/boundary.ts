@@ -1,24 +1,13 @@
 import type { Express, RequestHandler } from "express";
 import type { YappioServer } from "yappio";
-import { requireAccount } from "./access.js";
-import { clientAddress, RateLimiter } from "./rateLimit.js";
 
-// Yappio's generic management API would expose every user's records; only admins may use it.
-const PLATFORM_MANAGEMENT =
-  /^\/(collection|collections|profile|token|channel|media|appsettings)(\/|$)/;
-// Signing in calls this for any role, so it stays public; Yappio verifies the token itself.
-const SESSION_INITIALIZATION = "/profile/initialize";
-// Yappio's own recovery, mail-code and authenticator routes skip assma's checks (reset links
-// to the wrong host, codes without attempt limits, passwordless sign-in). As in ellma they stay
-// closed; assma signs in under /api/assma/account.
-const CLOSED_PLATFORM_ROUTES = /^\/(password|otp|totp|email)(\/|$)|^\/authenticate\/totp\/?$/;
-// Account security records hold secrets and experience records hold a person's CV data; not even
-// admins read them through the generic API (the admin panel shows totals only, never content).
+// With the oauth option, Yappio serves its generic API (/collection, /channel, /media, ...) to
+// admin and root tokens only, and its own login, profile and token routes not at all. Experience
+// records hold a person's CV data; not even admins read them through the generic API (the admin
+// panel shows totals only, never content).
 const SEALED_COLLECTIONS =
-  /^\/collection\/(assmaaccountsecurity|assmaexperienceprofile|assmaexperiencereference|assmaproject|assmaprofileimage|assmaapplication|assmaapplicationfile)(\/|$)/i;
-const PLATFORM_LOGIN = /^\/authenticate\/?$/;
+  /^\/collection\/(assmaexperienceprofile|assmaexperiencereference|assmaproject|assmaprofileimage|assmaapplication|assmaapplicationfile)(\/|$)/i;
 const ASSMA_API = "/api/assma/";
-const platformLogins = new RateLimiter(40, 15 * 60 * 1000, "platform-login");
 
 export function installBoundaryFirst(server: YappioServer, allowedOrigins: string[]): void {
   const boundary: RequestHandler = (request, response, next) => {
@@ -49,33 +38,11 @@ export function installBoundaryFirst(server: YappioServer, allowedOrigins: strin
       return originalWriteHead.apply(response, args);
     } as typeof originalWriteHead;
 
-    if (CLOSED_PLATFORM_ROUTES.test(request.path) || SEALED_COLLECTIONS.test(request.path)) {
+    if (SEALED_COLLECTIONS.test(request.path)) {
       response.status(404).json({ success: false, error: "not_found" });
       return;
     }
-    if (request.method === "POST" && PLATFORM_LOGIN.test(request.path)) {
-      platformLogins.allow(clientAddress(request)).then((allowed) => {
-        if (allowed) {
-          route();
-        } else {
-          response.status(429).json({ success: false, error: "too_many_attempts" });
-        }
-      }, next);
-      return;
-    }
-    route();
-
-    function route() {
-      if (request.path === SESSION_INITIALIZATION && request.method === "POST") {
-        next();
-        return;
-      }
-      if (PLATFORM_MANAGEMENT.test(request.path)) {
-        requireAccount(true)(request, response, next);
-        return;
-      }
-      next();
-    }
+    next();
   };
   const app = server as Express;
   app.use(boundary);

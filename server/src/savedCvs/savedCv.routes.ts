@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { identifier, SAVED_CV_LIMITS, savedCvInputSchema } from "@assma/shared";
-import { accountOf } from "../platform/access.js";
+import { accountOf } from "../platform/account.js";
 import { endpoint } from "../platform/endpoint.js";
 import { AssmaError, notFound } from "../platform/errors.js";
 import * as repository from "./savedCv.repository.js";

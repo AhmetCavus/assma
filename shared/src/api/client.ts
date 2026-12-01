@@ -1,11 +1,6 @@
 import { z } from "zod";
 import type { YappioClient } from "yappio-client";
-import {
-  accountSchema,
-  adminOverviewSchema,
-  loginResultSchema,
-  type LoginRequest,
-} from "../account.js";
+import { accountSchema, adminOverviewSchema } from "../account.js";
 import {
   experienceProfileSchema,
   profileImageSchema,
@@ -77,11 +72,6 @@ type Schema<T> = z.ZodType<T, z.ZodTypeDef, unknown>;
 /** Thin typed boundary over Yappio's REST engine; it keeps auth headers and base URL. */
 export class AssmaApi {
   constructor(private readonly client: YappioClient) {}
-
-  /** Signs in through assma's own login, which applies attempt limits. */
-  login(input: LoginRequest) {
-    return this.call("post", "/account/login", loginResultSchema, input);
-  }
 
   account() {
     return this.call("get", "/account", accountSchema);
@@ -364,6 +354,10 @@ export class AssmaApi {
 export function toApiError(error: unknown): AssmaApiError {
   if (error instanceof AssmaApiError) {
     return error;
+  }
+  // yappio-client has no tokens (signed out, or the refresh was rejected): as an expired session.
+  if (error instanceof Error && (error as { code?: unknown }).code === "signed_out") {
+    return new AssmaApiError(401, "signed_out");
   }
   const parsed = z
     .object({

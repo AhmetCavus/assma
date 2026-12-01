@@ -106,6 +106,9 @@ export function Shell({
                 <ShortcutButton preferences={preferences} />
                 <GitHubLink preferences={preferences} compact />
               </div>
+              <a className="link" href={session.accountUrl}>
+                {copy.auth.account}
+              </a>
               <button type="button" className="link" onClick={() => session.signOut()}>
                 {copy.auth.logout}
               </button>

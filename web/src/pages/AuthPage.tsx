@@ -1,12 +1,15 @@
-import { useState } from "react";
 import { Wordmark } from "../components/GrapeMark";
 import { LocaleSelect, ThemeButton } from "../components/Controls";
 import { SiteFooter } from "../components/SiteFooter";
 import type { Preferences } from "../lib/preferences";
 import { hasSeed } from "../lib/seed";
-import { linkHandler, navigate } from "../lib/router";
+import { linkHandler } from "../lib/router";
 import type { Session } from "../lib/session";
 
+/**
+ * Signing in and registering happen on yappio-auth, in assma's look; this page only explains
+ * where the person is going and sends them there.
+ */
 export function AuthPage({
   mode,
   session,
@@ -17,20 +20,9 @@ export function AuthPage({
   preferences: Preferences;
 }) {
   const { copy } = preferences;
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const signup = mode === "signup";
-
-  async function submit() {
-    const ok = signup
-      ? await session.signUp(name, email, password)
-      : await session.signIn(email, password);
-    if (ok) {
-      // A project typed on the landing page opens in the editor right away.
-      navigate(hasSeed() ? "/projects/new" : "/dashboard", { replace: true });
-    }
-  }
+  // A project typed on the landing page opens in the editor right away.
+  const returnTo = hasSeed() ? "/projects/new" : "/dashboard";
 
   return (
     <main className="access">
@@ -47,71 +39,15 @@ export function AuthPage({
         <h1>{signup ? copy.auth.signupTitle : copy.auth.loginTitle}</h1>
         <p className="muted">{signup ? copy.auth.signupLead : copy.auth.loginLead}</p>
         {session.notice && <p className="alert">{session.notice}</p>}
-        <form
-          className="form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submit();
-          }}
-        >
-          {signup && (
-            <label>
-              {copy.auth.username}
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                autoComplete="given-name"
-                required
-                maxLength={60}
-              />
-            </label>
-          )}
-          <label>
-            {copy.auth.email}
-            {/* The initial administrator may sign in with a name that is not an address. */}
-            <input
-              name="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              autoFocus
-            />
-          </label>
-          <label>
-            {copy.auth.password}
-            <input
-              name="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete={signup ? "new-password" : "current-password"}
-              required
-              maxLength={72}
-            />
-            {signup && <small className="muted">{copy.auth.passwordHint}</small>}
-          </label>
-          {session.error && (
-            <p className="alert error" role="alert">
-              {session.error}
-            </p>
-          )}
-          <button className="button" disabled={session.busy}>
-            {session.busy ? copy.common.working : signup ? copy.auth.signup : copy.auth.login}
-          </button>
-        </form>
-        <a
-          className="link"
-          href={signup ? "/login" : "/signup"}
-          onClick={(event) => {
-            session.setError("");
-            linkHandler(signup ? "/login" : "/signup")(event);
-          }}
-        >
-          {signup ? copy.auth.toLogin : copy.auth.toSignup}
-        </a>
+        {session.error && (
+          <p className="alert error" role="alert">
+            {session.error}
+          </p>
+        )}
+        <button className="button" type="button" onClick={() => session.signIn(returnTo)}>
+          {signup ? copy.auth.signup : copy.auth.login}
+        </button>
+        <p className="muted">{copy.auth.hostedHint}</p>
       </section>
       <SiteFooter preferences={preferences} />
     </main>

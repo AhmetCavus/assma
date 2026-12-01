@@ -1,74 +1,118 @@
-import { useCallback, useMemo, useState } from "react";
-import { YappioClient, type Profile } from "yappio-client";
-import { AssmaApi, isAdministrator, toApiError, type Copy } from "@assma/shared";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createAuth, YappioClient } from "yappio-client";
+import { AssmaApi, isAdministrator, type AccountInfo, type Copy } from "@assma/shared";
 
 export const apiBase = import.meta.env.VITE_API_URL || "http://localhost:4100";
+const authIssuer = import.meta.env.VITE_AUTH_ISSUER || "https://auth.yappai.de";
+const apiResource = import.meta.env.VITE_API_RESOURCE || apiBase;
+/** Set when a silent restore found no session, so this tab does not try again. */
+const SIGNED_OUT = "assma-admin.signedOut";
 
-function restoreProfile(client: YappioClient): Profile | null {
+function remember(signedOut: boolean): void {
   try {
-    client.initializeFromStorage();
-    const profile = client.isInitialized() ? client.statusInfo().profile : null;
-    if (!isAdministrator(profile?.role) || client.isTokenExpired()) {
-      client.reset();
-      return null;
+    if (signedOut) {
+      sessionStorage.setItem(SIGNED_OUT, "1");
+    } else {
+      sessionStorage.removeItem(SIGNED_OUT);
     }
-    return profile;
   } catch {
-    client.reset();
-    return null;
+    // Without storage, a reload restores once more.
+  }
+}
+
+function knownSignedOut(): boolean {
+  try {
+    return sessionStorage.getItem(SIGNED_OUT) === "1";
+  } catch {
+    return false;
   }
 }
 
 export type AdminSession = ReturnType<typeof useAdminSession>;
 
 /**
- * Signs in through assma's login and keeps only admin and root. The server checks the role
- * again on every admin request, so this only decides what the panel shows.
+ * Signs in through yappio-auth with assma's admin client, which yappio-auth opens to admin and
+ * root only. The API checks the role again on every request, so this only decides what the
+ * panel shows.
  */
 export function useAdminSession(copy: Copy) {
-  const client = useMemo(() => new YappioClient({ baseUrl: apiBase }), []);
+  const auth = useMemo(
+    () =>
+      createAuth({
+        issuer: authIssuer,
+        clientId: "assma-admin",
+        redirectUri: `${window.location.origin}/auth/callback`,
+        resource: apiResource,
+        locale: () => document.documentElement.lang,
+      }),
+    [],
+  );
+  const client = useMemo(() => new YappioClient({ baseUrl: apiBase, auth }), [auth]);
   const api = useMemo(() => new AssmaApi(client), [client]);
-  const [profile, setProfile] = useState<Profile | null>(() => restoreProfile(client));
-  const [busy, setBusy] = useState(false);
+  const [profile, setProfile] = useState<AccountInfo | null>(null);
+  const [starting, setStarting] = useState(true);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const unsubscribe = auth.subscribe((event) => {
+      if (event.type === "signed_out") {
+        setProfile(null);
+      }
+    });
+    void start().then((leaving) => {
+      if (!leaving) {
+        setStarting(false);
+      }
+    });
+    return unsubscribe;
+
+    async function start(): Promise<boolean> {
+      if (auth.isRedirect()) {
+        const result = await auth.handleRedirect();
+        if (result.status === "signed_in") {
+          remember(false);
+          const account = await api.account().catch(() => null);
+          if (account && isAdministrator(account.role)) {
+            setProfile(account);
+          } else {
+            setError(account ? copy.admin.noPermission : copy.common.error);
+          }
+        } else if (result.status === "signed_out") {
+          remember(true);
+        } else {
+          // yappio-auth refuses people who are not administrators of assma.
+          setError(
+            result.error === "access_denied" ? copy.admin.noPermission : copy.auth.loginFailed,
+          );
+        }
+        return false;
+      }
+      if (!knownSignedOut()) {
+        await auth.restore("/");
+        return true;
+      }
+      return false;
+    }
+    // Runs once per page load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const signIn = useCallback(() => {
+    remember(false);
+    void auth.signIn("/");
+  }, [auth]);
 
   const signOut = useCallback(
     (message = "") => {
-      client.reset();
       setProfile(null);
       setError(message);
+      remember(true);
+      if (auth.state === "signed_in") {
+        void auth.signOut();
+      }
     },
-    [client],
+    [auth],
   );
 
-  async function signIn(email: string, password: string): Promise<boolean> {
-    setBusy(true);
-    setError("");
-    try {
-      const { token } = await api.login({ email: email.trim(), password });
-      const initialized = await client.initialize(token);
-      const next = initialized.success ? client.statusInfo().profile : null;
-      if (!next || !isAdministrator(next.role)) {
-        client.reset();
-        setError(next ? copy.admin.noPermission : copy.auth.loginFailed);
-        return false;
-      }
-      setProfile(next);
-      return true;
-    } catch (failure) {
-      const apiError = toApiError(failure);
-      setError(
-        apiError.isNetwork
-          ? copy.common.error
-          : apiError.code === "too_many_attempts"
-            ? copy.auth.tooMany
-            : copy.auth.loginFailed,
-      );
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return { api, profile, busy, error, signIn, signOut };
+  return { api, profile, starting, error, signIn, signOut };
 }

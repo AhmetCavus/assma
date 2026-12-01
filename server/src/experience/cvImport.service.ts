@@ -9,7 +9,7 @@ import {
   type CvImportStatus,
   type CvSuggestions,
 } from "@assma/shared";
-import type { Account } from "../platform/access.js";
+import type { Account } from "../platform/account.js";
 import { AssmaError } from "../platform/errors.js";
 import { cachedAvailability, inference } from "../platform/inference/provider.js";
 import { RateLimiter } from "../platform/rateLimit.js";

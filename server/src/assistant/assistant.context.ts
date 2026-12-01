@@ -17,7 +17,7 @@ import * as applications from "../applications/application.repository.js";
 import { viewOf } from "../assessment/assessment.service.js";
 import { listApplications } from "../applications/application.service.js";
 import * as experience from "../experience/experience.repository.js";
-import type { Account } from "../platform/access.js";
+import type { Account } from "../platform/account.js";
 import * as projects from "../projects/project.repository.js";
 
 /** What the model sees of the person's data. Only what the open page needs, kept short. */
