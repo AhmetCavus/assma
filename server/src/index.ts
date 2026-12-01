@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { configurationProblems, allowedOrigins, DEFAULT_PORT } from "./config.js";
+import { configurationProblems, allowedOrigins, oauthSettings, DEFAULT_PORT } from "./config.js";
 
 process.env.DB_ENGINE ??= "mongodb";
 process.env.MODELDIR ??= "models";
@@ -25,8 +25,9 @@ if (problems.length > 0) {
 const express = (await import("express")).default;
 const { Yappio } = await import("yappio");
 const { installBoundaryFirst } = await import("./platform/boundary.js");
-const { requireAccount } = await import("./platform/access.js");
-const { accountPublicRoutes, accountRoutes } = await import("./account/account.routes.js");
+const { requireAccount } = await import("./platform/account.js");
+const { accountRoutes } = await import("./account/account.routes.js");
+const { deleteOwnedRecords } = await import("./models/owned.js");
 const { adminRoutes } = await import("./admin/admin.routes.js");
 const { experienceRoutes } = await import("./experience/experience.routes.js");
 const { projectRoutes } = await import("./projects/project.routes.js");
@@ -45,26 +46,24 @@ const { MongoLimitStore } = await import("./platform/rateLimit.mongo.js");
 useLimitStore(new MongoLimitStore());
 
 const app = new Yappio({
+  // Sign-in, accounts and second factors live in yappio-auth; the API checks its tokens.
+  oauth: {
+    ...oauthSettings(process.env),
+    onAccountDeleted: ({ sub }) => deleteOwnedRecords(sub),
+  },
   platform: {
     enabled: true,
     appId: "assma",
     appName: "assma",
     version: APP_VERSION,
     environment: process.env.NODE_ENV ?? "development",
-    authAdmin: {
-      enabled: true,
-      rootAccessSupported: true,
-      rootAccessEnabled: true,
-      rootResetSupported: false,
-      rootResetEnabled: false,
-    },
+    // Yappio's own profiles no longer sign anyone in; yappio-auth administers the accounts.
+    authAdmin: { enabled: false },
   },
 });
 
 app.use((server) => {
   installBoundaryFirst(server, allowedOrigins(process.env.ALLOWED_ORIGINS));
-  // Signing in works without a session, so it mounts first.
-  server.use("/api/assma/account", express.json({ limit: "8kb" }), accountPublicRoutes);
   const api = express.Router();
   // Bodies are read only after the session check. A CV's text (100,000 characters, mostly
   // one to three bytes in UTF-8 plus JSON escapes) needs more room than everything else.

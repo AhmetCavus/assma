@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LOCALES,
   preferredLocale,
@@ -21,55 +21,38 @@ function Brand({ copy }: { copy: Copy }) {
   );
 }
 
+/**
+ * Sends the person to yappio-auth right away; shows itself only with an error, such as a
+ * sign-in without the admin role, so that cannot loop.
+ */
 function Login({ session, copy }: { session: AdminSession; copy: Copy }) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const leaving = !session.error;
+  const sent = useRef(false);
+
+  useEffect(() => {
+    if (leaving && !sent.current) {
+      sent.current = true;
+      session.signIn();
+    }
+  }, [leaving, session]);
+
+  if (leaving) {
+    return null;
+  }
   return (
     <main className="access">
       <Brand copy={copy} />
       <section className="access-card">
         <h1>{copy.admin.loginTitle}</h1>
-        <form
-          className="form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void session.signIn(email, password);
-          }}
-        >
-          <label>
-            {copy.auth.email}
-            <input
-              name="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              autoFocus
-            />
-          </label>
-          <label>
-            {copy.auth.password}
-            <input
-              name="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="current-password"
-              required
-              maxLength={72}
-            />
-          </label>
-          {session.error && (
-            <p className="alert error" role="alert">
-              {session.error}
-            </p>
-          )}
-          <button className="button" disabled={session.busy}>
-            {session.busy ? copy.common.working : copy.auth.login}
-          </button>
-        </form>
+        {session.error && (
+          <p className="alert error" role="alert">
+            {session.error}
+          </p>
+        )}
+        <button className="button" type="button" onClick={session.signIn}>
+          {copy.auth.login}
+        </button>
+        <p className="muted">{copy.auth.hostedHint}</p>
       </section>
     </main>
   );
@@ -97,8 +80,9 @@ function Overview({
       setOverview(await api.adminOverview());
     } catch (failure) {
       // An expired session or a demoted account returns to the login.
-      if (toApiError(failure).isUnauthorized) {
-        signOut(copy.common.sessionExpired);
+      const apiError = toApiError(failure);
+      if (apiError.isUnauthorized || apiError.status === 403) {
+        signOut(apiError.isUnauthorized ? copy.common.sessionExpired : copy.admin.noPermission);
       } else {
         setError(copy.common.error);
       }
@@ -114,7 +98,6 @@ function Overview({
   const tiles = overview
     ? [
         [copy.admin.users, overview.users],
-        [copy.admin.admins, overview.admins],
         [copy.admin.newUsersThisWeek, overview.newUsersThisWeek],
       ]
     : [];
@@ -124,7 +107,7 @@ function Overview({
       <header className="app-header">
         <Brand copy={copy} />
         <div className="header-actions">
-          <span className="muted">{session.profile?.username}</span>
+          <span className="muted">{session.profile?.name}</span>
           <select
             className="pill"
             value={locale}
@@ -187,6 +170,10 @@ export default function App() {
     document.documentElement.lang = locale;
   }, [locale]);
 
+  if (session.starting) {
+    // Coming back from yappio-auth, or on the way there.
+    return null;
+  }
   return session.profile ? (
     <Overview session={session} locale={locale} onLocale={setLocale} />
   ) : (

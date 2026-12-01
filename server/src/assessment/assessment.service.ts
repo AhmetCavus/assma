@@ -12,7 +12,7 @@ import {
 } from "@assma/shared";
 import { z } from "zod";
 import * as experience from "../experience/experience.repository.js";
-import type { Account } from "../platform/access.js";
+import type { Account } from "../platform/account.js";
 import { AssmaError, notFound } from "../platform/errors.js";
 import { DAY, modelJobs, type JobProgress, type JobView } from "../platform/modelJobs.js";
 import { RateLimiter } from "../platform/rateLimit.js";

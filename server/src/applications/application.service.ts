@@ -17,7 +17,7 @@ import {
 import { candidateOf } from "../assessment/assessment.service.js";
 import * as experience from "../experience/experience.repository.js";
 import * as preferences from "../preferences/preferences.repository.js";
-import type { Account } from "../platform/access.js";
+import type { Account } from "../platform/account.js";
 import { AssmaError, notFound } from "../platform/errors.js";
 import { RateLimiter } from "../platform/rateLimit.js";
 import * as projects from "../projects/project.repository.js";

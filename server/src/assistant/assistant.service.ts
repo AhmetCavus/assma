@@ -12,7 +12,7 @@ import {
   type AssistantRequest,
   type NavigationTarget,
 } from "@assma/shared";
-import type { Account } from "../platform/access.js";
+import type { Account } from "../platform/account.js";
 import { inference, ModelError } from "../platform/inference/provider.js";
 import { MINUTE, modelJobs, type JobProgress, type JobView } from "../platform/modelJobs.js";
 import { RateLimiter } from "../platform/rateLimit.js";

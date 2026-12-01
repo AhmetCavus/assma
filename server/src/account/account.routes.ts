@@ -1,21 +1,15 @@
 import { Router } from "express";
-import { accountOf } from "../platform/access.js";
+import type { AccountInfo } from "@assma/shared";
+import { accountOf } from "../platform/account.js";
 import { endpoint } from "../platform/endpoint.js";
-import { clientAddress } from "../platform/rateLimit.js";
-import * as service from "./account.service.js";
 
-/** Reachable without a session: signing in. */
-export const accountPublicRoutes = Router();
-
-accountPublicRoutes.post(
-  "/login",
-  endpoint((request) => service.login(request.body, clientAddress(request))),
-);
-
-/** The signed-in person's own account. */
+/** The signed-in person's own account; the sites read the role from here. */
 export const accountRoutes = Router();
 
 accountRoutes.get(
   "/",
-  endpoint((_request, response) => service.accountInfo(accountOf(response))),
+  endpoint(async (_request, response): Promise<AccountInfo> => {
+    const { id, name, email, role } = accountOf(response);
+    return { id, name, email, role };
+  }),
 );

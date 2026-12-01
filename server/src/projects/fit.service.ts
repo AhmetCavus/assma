@@ -6,7 +6,7 @@ import {
   type Project,
 } from "@assma/shared";
 import * as experience from "../experience/experience.repository.js";
-import type { Account } from "../platform/access.js";
+import type { Account } from "../platform/account.js";
 import { AssmaError, notFound } from "../platform/errors.js";
 import * as repository from "./project.repository.js";
 

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { identifier } from "@assma/shared";
-import { accountOf } from "../platform/access.js";
+import { accountOf } from "../platform/account.js";
 import { endpoint } from "../platform/endpoint.js";
 import * as service from "./jobs.service.js";
 

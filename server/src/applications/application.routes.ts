@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { identifier } from "@assma/shared";
-import { accountOf } from "../platform/access.js";
+import { accountOf } from "../platform/account.js";
 import { endpoint } from "../platform/endpoint.js";
 import * as service from "./application.service.js";
 

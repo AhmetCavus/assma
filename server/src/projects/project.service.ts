@@ -13,7 +13,7 @@ import {
   type ProjectDraftResult,
 } from "@assma/shared";
 import * as applications from "../applications/application.repository.js";
-import type { Account } from "../platform/access.js";
+import type { Account } from "../platform/account.js";
 import { AssmaError, notFound } from "../platform/errors.js";
 import { DAY, modelJobs, type JobView } from "../platform/modelJobs.js";
 import { RateLimiter } from "../platform/rateLimit.js";

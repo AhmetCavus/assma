@@ -4,8 +4,7 @@ import {
   AssmaApiError,
   isAdministrator,
   LOCALES,
-  loginRequestSchema,
-  passwordProblems,
+  accountSchema,
   preferredLocale,
   toApiError,
 } from "../src/index.ts";
@@ -35,18 +34,12 @@ test("only admin and root count as administrators", () => {
   assert.equal(isAdministrator(undefined), false);
 });
 
-test("password rules match ellma's", () => {
-  assert.deepEqual(passwordProblems("short!#"), ["length"]);
-  assert.deepEqual(passwordProblems("longenough1"), ["special"]);
-  assert.deepEqual(passwordProblems("long-enough!"), []);
-});
-
-test("login input is trimmed and bounded", () => {
-  assert.equal(loginRequestSchema.parse({ email: " a@b.de ", password: "x" }).email, "a@b.de");
-  assert.equal(
-    loginRequestSchema.safeParse({ email: "a@b.de", password: "x".repeat(73) }).success,
-    false,
-  );
+test("the account id is the yappio-auth sub, an imported profile id or a UUID", () => {
+  const account = { name: "Ana", email: "ana@example.org", role: "user" };
+  for (const id of ["6b095e245b6ae6fe63bd4ed5", "0f8c7a52-6a51-4c7e-9d3f-2b1f9c1d6e10"]) {
+    assert.equal(accountSchema.safeParse({ ...account, id }).success, true, id);
+  }
+  assert.equal(accountSchema.safeParse({ ...account, id: "" }).success, false);
 });
 
 test("API errors keep the HTTP status and server code", () => {
@@ -55,4 +48,7 @@ test("API errors keep the HTTP status and server code", () => {
   assert.equal(error.isUnauthorized, true);
   assert.equal(error.code, "access_denied");
   assert.equal(toApiError(new Error("offline")).isNetwork, true);
+  // yappio-client's SignedOutError: no tokens left, as an expired session.
+  const signedOut = Object.assign(new Error("Not signed in."), { code: "signed_out" });
+  assert.equal(toApiError(signedOut).isUnauthorized, true);
 });

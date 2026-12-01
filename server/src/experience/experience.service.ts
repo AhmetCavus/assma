@@ -10,13 +10,12 @@ import {
   sortReferences,
   type Experience,
 } from "@assma/shared";
-import type { Account } from "../platform/access.js";
+import type { Account } from "../platform/account.js";
 import { AssmaError, notFound } from "../platform/errors.js";
-import { findProfile as findAccountProfile } from "../account/account.repository.js";
 import * as repository from "./experience.repository.js";
 
 /**
- * The saved details, or a first draft from the account (name and a real address) so the
+ * The saved details, or a first draft from the account (name and address from yappio-auth) so the
  * form does not start empty. `updatedAt: null` tells the page nothing has been saved yet.
  */
 async function profileOrDraft(account: Account) {
@@ -24,12 +23,9 @@ async function profileOrDraft(account: Account) {
   if (saved) {
     return saved;
   }
-  const yappioProfile = await findAccountProfile(account.id);
-  const email = yappioProfile?.email ?? "";
   const draft = profileInputSchema.parse({
-    name: (yappioProfile?.username ?? "").slice(0, EXPERIENCE_LIMITS.name),
-    // The initial administrator's "email" is the name "admin", not an address.
-    email: profileInputSchema.shape.email.safeParse(email).success ? email : "",
+    name: account.name.slice(0, EXPERIENCE_LIMITS.name),
+    email: profileInputSchema.shape.email.safeParse(account.email).success ? account.email : "",
   });
   return { ...draft, updatedAt: null };
 }

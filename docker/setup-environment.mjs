@@ -112,6 +112,7 @@ try {
         : `${randomBytes(24).toString("base64url")}!#aA1`,
     PORT: current.PORT || "4100",
     ALLOWED_ORIGINS: current.ALLOWED_ORIGINS || localOrigins,
+    AUTH_ISSUER: current.AUTH_ISSUER || "https://auth.yappai.de",
     ASSMA_WEB_URL: current.ASSMA_WEB_URL || "https://assma.yappai.de",
     ASSMA_ADMIN_URL: current.ASSMA_ADMIN_URL || "https://assma-admin.yappai.de",
     ASSMA_API_URL: current.ASSMA_API_URL || "https://assma-api.yappai.de",

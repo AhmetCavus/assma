@@ -3,7 +3,7 @@ import { z } from "zod";
 import { identifier } from "@assma/shared";
 
 const jobId = identifier;
-import { accountOf } from "../platform/access.js";
+import { accountOf } from "../platform/account.js";
 import { endpoint } from "../platform/endpoint.js";
 import * as cvImport from "./cvImport.service.js";
 import * as service from "./experience.service.js";

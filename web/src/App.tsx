@@ -31,22 +31,29 @@ const WORKSPACE_PATHS = [
 const PROJECT_PATH = /^\/projects\/([a-f0-9]{24})(\/edit|\/cv|\/apply)?$/;
 const APPLICATION_PATH = /^\/applications\/([a-f0-9]{24})$/;
 
+/** Pages behind sign-in; a reload of one restores the session from yappio-auth. */
+function isWorkspacePath(path: string): boolean {
+  return WORKSPACE_PATHS.includes(path) || PROJECT_PATH.test(path) || APPLICATION_PATH.test(path);
+}
+
 export default function App() {
   const preferences = usePreferences();
-  const session = useSession(preferences.copy);
+  const session = useSession(preferences, isWorkspacePath);
   const path = usePath();
   const signedIn = Boolean(session.profile);
   const projectMatch = PROJECT_PATH.exec(path);
   const projectId = projectMatch?.[1] ?? null;
   const projectView = projectMatch?.[2] ?? "";
   const applicationId = APPLICATION_PATH.exec(path)?.[1] ?? null;
-  const inWorkspace =
-    WORKSPACE_PATHS.includes(path) || projectId !== null || applicationId !== null;
+  const inWorkspace = isWorkspacePath(path);
   const onAuthPage = path === "/login" || path === "/signup";
   // Legal pages are open to everyone, signed in or not.
   const legal = legalPageOf(path);
 
   useEffect(() => {
+    if (session.starting) {
+      return;
+    }
     if (inWorkspace && !signedIn) {
       navigate("/login", { replace: true });
     } else if (onAuthPage && signedIn) {
@@ -54,7 +61,7 @@ export default function App() {
     } else if (!inWorkspace && !onAuthPage && !legal && path !== "/") {
       navigate("/", { replace: true });
     }
-  }, [path, signedIn, inWorkspace, onAuthPage, legal]);
+  }, [path, signedIn, inWorkspace, onAuthPage, legal, session.starting]);
 
   // A legal page opens at its top, not where the previous page was scrolled to.
   useEffect(() => {
@@ -65,6 +72,11 @@ export default function App() {
 
   if (legal) {
     return <LegalPage page={legal} preferences={preferences} />;
+  }
+
+  // Coming back from yappio-auth, or on the way there.
+  if (session.starting) {
+    return null;
   }
 
   if (inWorkspace && signedIn) {

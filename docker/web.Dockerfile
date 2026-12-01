@@ -13,6 +13,9 @@ COPY web web
 COPY admin admin
 ARG VITE_API_URL=https://assma-api.yappai.de
 ENV VITE_API_URL=$VITE_API_URL
+# yappio-auth, where people sign in; the sites fetch their tokens there.
+ARG VITE_AUTH_ISSUER=https://auth.yappai.de
+ENV VITE_AUTH_ISSUER=$VITE_AUTH_ISSUER
 # Operator details shown in the imprint.
 ARG VITE_LEGAL_NAME=""
 ARG VITE_LEGAL_ADDRESS=""
@@ -36,7 +39,9 @@ RUN npm run build -w shared && npm run build -w web && npm run build -w admin
 FROM nginx:alpine AS runtime
 ARG VITE_API_URL=https://assma-api.yappai.de
 COPY docker/nginx.conf /etc/nginx/templates/default.conf.template
+ARG VITE_AUTH_ISSUER=https://auth.yappai.de
 ENV ASSMA_API_ORIGIN=$VITE_API_URL
+ENV ASSMA_AUTH_ISSUER=$VITE_AUTH_ISSUER
 # Only substitute our variable; nginx's own $uri etc. must stay untouched.
 ENV NGINX_ENVSUBST_FILTER=ASSMA_
 COPY --from=builder /app/web/dist /usr/share/nginx/html
@@ -46,7 +51,9 @@ EXPOSE 80
 FROM nginx:alpine AS admin
 ARG VITE_API_URL=https://assma-api.yappai.de
 COPY docker/nginx.admin.conf /etc/nginx/templates/default.conf.template
+ARG VITE_AUTH_ISSUER=https://auth.yappai.de
 ENV ASSMA_API_ORIGIN=$VITE_API_URL
+ENV ASSMA_AUTH_ISSUER=$VITE_AUTH_ISSUER
 ENV NGINX_ENVSUBST_FILTER=ASSMA_
 COPY --from=builder /app/admin/dist /usr/share/nginx/html
 EXPOSE 80
