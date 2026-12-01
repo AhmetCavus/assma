@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Wordmark } from "../components/GrapeMark";
 import { LocaleSelect, ThemeButton } from "../components/Controls";
 import { SiteFooter } from "../components/SiteFooter";
@@ -7,8 +8,9 @@ import { linkHandler } from "../lib/router";
 import type { Session } from "../lib/session";
 
 /**
- * Signing in and registering happen on yappio-auth, in assma's look; this page only explains
- * where the person is going and sends them there.
+ * Signing in and registering happen on yappio-auth, in assma's look, so this page sends the
+ * person there right away. It shows itself only when a sign-in came back without success (an
+ * error, or "Back to assma" on yappio-auth), so that cannot loop.
  */
 export function AuthPage({
   mode,
@@ -23,6 +25,19 @@ export function AuthPage({
   const signup = mode === "signup";
   // A project typed on the landing page opens in the editor right away.
   const returnTo = hasSeed() ? "/projects/new" : "/dashboard";
+  const leaving = !session.error;
+  const sent = useRef(false);
+
+  useEffect(() => {
+    if (leaving && !sent.current) {
+      sent.current = true;
+      session.signIn(returnTo);
+    }
+  }, [leaving, returnTo, session]);
+
+  if (leaving) {
+    return null;
+  }
 
   return (
     <main className="access">

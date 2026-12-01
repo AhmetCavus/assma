@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LOCALES,
   preferredLocale,
@@ -21,7 +21,24 @@ function Brand({ copy }: { copy: Copy }) {
   );
 }
 
+/**
+ * Sends the person to yappio-auth right away; shows itself only with an error, such as a
+ * sign-in without the admin role, so that cannot loop.
+ */
 function Login({ session, copy }: { session: AdminSession; copy: Copy }) {
+  const leaving = !session.error;
+  const sent = useRef(false);
+
+  useEffect(() => {
+    if (leaving && !sent.current) {
+      sent.current = true;
+      session.signIn();
+    }
+  }, [leaving, session]);
+
+  if (leaving) {
+    return null;
+  }
   return (
     <main className="access">
       <Brand copy={copy} />
