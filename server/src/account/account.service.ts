@@ -6,8 +6,8 @@ import { passwords, tokens, type ProfileRecord } from "../platform/yappio.js";
 import * as repository from "./account.repository.js";
 
 const QUARTER_HOUR = 15 * 60 * 1000;
-const loginByAddress = new RateLimiter(40, QUARTER_HOUR);
-const loginByAccount = new RateLimiter(10, QUARTER_HOUR);
+const loginByAddress = new RateLimiter(40, QUARTER_HOUR, "login-address");
+const loginByAccount = new RateLimiter(10, QUARTER_HOUR, "login-account");
 
 function issueToken(profile: ProfileRecord): string {
   return tokens.signForAuthHeader({
@@ -30,13 +30,13 @@ async function passwordMatches(profile: ProfileRecord | null, password: string):
 export async function login(input: unknown, address: string): Promise<LoginResult> {
   const { email, password } = loginRequestSchema.parse(input);
   const accountKey = email.toLowerCase();
-  loginByAddress.attempt(address);
-  loginByAccount.attempt(accountKey);
+  await loginByAddress.attempt(address);
+  await loginByAccount.attempt(accountKey);
   const profile = await repository.findProfileByEmail(email);
   if (!(await passwordMatches(profile, password)) || !profile) {
     throw new AssmaError(401, "invalid_credentials");
   }
-  loginByAccount.clear(accountKey);
+  await loginByAccount.clear(accountKey);
   return { token: issueToken(profile) };
 }
 

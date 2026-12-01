@@ -51,6 +51,7 @@ import {
   type EventInput,
 } from "../applications.js";
 import { assistantJobSchema, type AssistantInput } from "../assistant.js";
+import { jobSummarySchema } from "../jobs.js";
 
 export const API_PREFIX = "/api/assma";
 
@@ -268,6 +269,19 @@ export class AssmaApi {
 
   changeFinding(projectId: string, index: number, change: FindingChange) {
     return this.call("put", `/projects/${projectId}/fit/findings/${index}`, projectSchema, change);
+  }
+
+  /** The person's background model jobs: running ones and finished ones to report. */
+  jobs() {
+    return this.call("get", "/jobs", z.array(jobSummarySchema));
+  }
+
+  markJobSeen(id: string) {
+    return this.call("post", `/jobs/${id}/seen`, z.object({ id: z.string() }));
+  }
+
+  cancelJob(id: string) {
+    return this.call("delete", `/jobs/${id}`, z.object({ id: z.string() }));
   }
 
   askAssistant(input: AssistantInput) {

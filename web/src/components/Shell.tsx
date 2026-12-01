@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 import { AssistantProvider } from "../lib/assistant";
+import { JobsProvider } from "../lib/jobs";
 import { AssmaDock } from "./AssmaDock";
 import { ShortcutButton, ShortcutGuide } from "./ShortcutGuide";
 import { SiteFooter } from "./SiteFooter";
@@ -42,74 +43,80 @@ export function Shell({
     .filter((project) => !project.archived && !project.draft)
     .slice(0, 6);
   return (
-    <AssistantProvider session={session} preferences={preferences} path={path}>
-      <div className="workspace">
-        <aside className="sidebar">
-          <a href="/" onClick={linkHandler("/")} className="home-link">
-            <Wordmark />
-          </a>
-          <nav aria-label={copy.nav.label}>
-            <ul className="nav-list">
-              {items.map((item) => (
-                <li key={item.path}>
-                  <a
-                    href={item.path}
-                    onClick={linkHandler(item.path)}
-                    className={
-                      path.startsWith(item.path) ||
-                      (item.path === "/projects" && path.startsWith("/applications/"))
-                        ? "active"
-                        : ""
-                    }
-                    aria-current={path === item.path ? "page" : undefined}
-                  >
-                    <Icon name={ICONS[item.path] ?? "grid"} />
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <section className="sidebar-projects" aria-labelledby="sidebar-projects-title">
-            <h3 id="sidebar-projects-title">{copy.projects.sidebarTitle}</h3>
-            <ul>
-              {recent.map((project) => (
-                <li key={project.id}>
-                  <a
-                    href={`/projects/${project.id}`}
-                    onClick={linkHandler(`/projects/${project.id}`)}
-                    className={path.startsWith(`/projects/${project.id}`) ? "active" : ""}
-                    aria-current={path === `/projects/${project.id}` ? "page" : undefined}
-                    title={project.company || project.title}
-                  >
-                    <GrapeMark size={18} />
-                    <span>{project.company || project.title}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <a className="pill primary" href="/projects/new" onClick={linkHandler("/projects/new")}>
-              <Icon name="plus" size={16} />
-              {copy.projects.capture}
+    <JobsProvider session={session}>
+      <AssistantProvider session={session} preferences={preferences} path={path}>
+        <div className="workspace">
+          <aside className="sidebar">
+            <a href="/" onClick={linkHandler("/")} className="home-link">
+              <Wordmark />
             </a>
-          </section>
-          <div className="sidebar-footer">
-            <div className="sidebar-controls">
-              <LocaleSelect preferences={preferences} />
-              <ThemeButton preferences={preferences} />
-              <ShortcutButton preferences={preferences} />
-              <GitHubLink preferences={preferences} compact />
+            <nav aria-label={copy.nav.label}>
+              <ul className="nav-list">
+                {items.map((item) => (
+                  <li key={item.path}>
+                    <a
+                      href={item.path}
+                      onClick={linkHandler(item.path)}
+                      className={
+                        path.startsWith(item.path) ||
+                        (item.path === "/projects" && path.startsWith("/applications/"))
+                          ? "active"
+                          : ""
+                      }
+                      aria-current={path === item.path ? "page" : undefined}
+                    >
+                      <Icon name={ICONS[item.path] ?? "grid"} />
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <section className="sidebar-projects" aria-labelledby="sidebar-projects-title">
+              <h3 id="sidebar-projects-title">{copy.projects.sidebarTitle}</h3>
+              <ul>
+                {recent.map((project) => (
+                  <li key={project.id}>
+                    <a
+                      href={`/projects/${project.id}`}
+                      onClick={linkHandler(`/projects/${project.id}`)}
+                      className={path.startsWith(`/projects/${project.id}`) ? "active" : ""}
+                      aria-current={path === `/projects/${project.id}` ? "page" : undefined}
+                      title={project.company || project.title}
+                    >
+                      <GrapeMark size={18} />
+                      <span>{project.company || project.title}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <a
+                className="pill primary"
+                href="/projects/new"
+                onClick={linkHandler("/projects/new")}
+              >
+                <Icon name="plus" size={16} />
+                {copy.projects.capture}
+              </a>
+            </section>
+            <div className="sidebar-footer">
+              <div className="sidebar-controls">
+                <LocaleSelect preferences={preferences} />
+                <ThemeButton preferences={preferences} />
+                <ShortcutButton preferences={preferences} />
+                <GitHubLink preferences={preferences} compact />
+              </div>
+              <button type="button" className="link" onClick={() => session.signOut()}>
+                {copy.auth.logout}
+              </button>
+              <SiteFooter preferences={preferences} compact />
             </div>
-            <button type="button" className="link" onClick={() => session.signOut()}>
-              {copy.auth.logout}
-            </button>
-            <SiteFooter preferences={preferences} compact />
-          </div>
-        </aside>
-        <main className="workspace-main">{children}</main>
-        <AssmaDock preferences={preferences} />
-        <ShortcutGuide preferences={preferences} />
-      </div>
-    </AssistantProvider>
+          </aside>
+          <main className="workspace-main">{children}</main>
+          <AssmaDock preferences={preferences} />
+          <ShortcutGuide preferences={preferences} />
+        </div>
+      </AssistantProvider>
+    </JobsProvider>
   );
 }

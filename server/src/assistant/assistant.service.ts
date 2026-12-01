@@ -14,13 +14,13 @@ import {
 } from "@assma/shared";
 import type { Account } from "../platform/access.js";
 import { inference, ModelError } from "../platform/inference/provider.js";
-import { modelJobs, type JobProgress, type JobView } from "../platform/modelJobs.js";
+import { MINUTE, modelJobs, type JobProgress, type JobView } from "../platform/modelJobs.js";
 import { RateLimiter } from "../platform/rateLimit.js";
 import { buildContext, type AssistantContext } from "./assistant.context.js";
 import { answerSchema, assistantMessages, targetsFor } from "./assistant.prompt.js";
 
 // Talking means many short requests.
-const questionsPerAccount = new RateLimiter(120, 60 * 60 * 1000);
+const questionsPerAccount = new RateLimiter(120, 60 * 60 * 1000, "assistant");
 const ANSWER_TIMEOUT_MS = 4 * 60 * 1000;
 /** One conversation per person; a new question replaces an unanswered one. */
 const KIND = "assistant";
@@ -166,18 +166,23 @@ function toJob(view: JobView<AssistantAnswer>): AssistantJob {
   };
 }
 
+// Answered while the person waits in the dock, so it is never reported later.
+modelJobs.define<AssistantRequest, AssistantAnswer>(KIND, {
+  run: async (request, ownerId, signal, progress) =>
+    respond(request, await buildContext({ id: ownerId }, request), signal, progress),
+  notify: false,
+  keepInput: false,
+  keepFor: 30 * MINUTE,
+});
+
 export async function ask(account: Account, input: unknown): Promise<AssistantJob> {
   const request = assistantRequestSchema.parse(input);
-  questionsPerAccount.attempt(account.id);
-  return toJob(
-    modelJobs.start(account.id, KIND, async (signal, progress) =>
-      respond(request, await buildContext(account, request), signal, progress),
-    ),
-  );
+  await questionsPerAccount.attempt(account.id);
+  return toJob(await modelJobs.start(account.id, KIND, request));
 }
 
 export async function job(account: Account, id: string): Promise<AssistantJob> {
-  return toJob(modelJobs.get<AssistantAnswer>(account.id, KIND, id));
+  return toJob(await modelJobs.get<AssistantAnswer>(account.id, KIND, id));
 }
 
 export async function cancel(account: Account, id: string) {

@@ -11,6 +11,7 @@ import {
   parseSkills,
   PROJECT_LIMITS,
   PROJECT_STATUSES,
+  isRunning,
   projectInputSchema,
   toApiError,
   type ListingJob,
@@ -20,6 +21,7 @@ import {
   type ProjectStatus,
 } from "@assma/shared";
 import { setAutoAssess, setFlash } from "../lib/flash";
+import { jobsChanged, useJobs } from "../lib/jobs";
 import type { Preferences } from "../lib/preferences";
 import { projectsChanged } from "../lib/projects";
 import { takeSeed } from "../lib/seed";
@@ -350,6 +352,7 @@ export function ProjectEditorPage({
   const editing = id !== null;
   const processing = project?.draft ?? false;
   const autoRead = useRef(false);
+  const { latest, ready, markSeen } = useJobs();
 
   function fail(failure: unknown, fallback = copy.common.error) {
     const apiError = toApiError(failure);
@@ -390,60 +393,65 @@ export function ProjectEditorPage({
     };
   }, [api, id]);
 
-  // Poll the suggestion job every two seconds, and at once when the tab is visible again.
+  // Suggestions are read on the server and wait on the project's job until it is opened.
+  const tracked = id ? latest("listing", id) : null;
+  const running = tracked && isRunning(tracked) ? tracked : job;
+  const taken = useRef<string | null>(null);
   useEffect(() => {
-    if (!job || job.state === "done" || job.state === "failed") {
+    if (!tracked || isRunning(tracked) || (editing && !project) || taken.current === tracked.id) {
+      return;
+    }
+    taken.current = tracked.id;
+    setJob(null);
+    if (tracked.state === "failed") {
+      if (!tracked.seen) {
+        markSeen(tracked.id);
+        setError(
+          tracked.error === "timeout"
+            ? text.suggestTimeout
+            : tracked.error === "model_unavailable"
+              ? text.modelUnavailable
+              : text.suggestFailed,
+        );
+      }
       return;
     }
     let active = true;
-    const poll = async () => {
-      try {
-        const next = await api.listingSuggestion(job.id);
-        if (!active) {
+    api
+      .listingSuggestion(tracked.id)
+      .then((finished) => {
+        if (!active || !finished.suggestions) {
           return;
         }
-        if (next.state === "done" && next.suggestions) {
-          setDraft((current) => withSuggestions(current, next.suggestions!));
-          setConditions((current) => withConditions(current, next.suggestions!.conditions));
-          setSuggested(true);
-          setStatus(text.suggested);
-          setJob(null);
-        } else if (next.state === "failed") {
-          setError(
-            next.error === "timeout"
-              ? text.suggestTimeout
-              : next.error === "model_unavailable"
-                ? text.modelUnavailable
-                : text.suggestFailed,
-          );
-          setJob(null);
-        } else {
-          setJob(next);
-        }
-      } catch (failure) {
-        if (active) {
-          fail(failure, text.suggestFailed);
-          setJob(null);
-        }
-      }
-    };
-    const timer = window.setInterval(() => void poll(), 2000);
-    const visible = () => document.visibilityState === "visible" && void poll();
-    document.addEventListener("visibilitychange", visible);
+        markSeen(tracked.id);
+        // Only empty fields are filled, so nothing the person typed is replaced.
+        setDraft((current) => withSuggestions(current, finished.suggestions!));
+        setConditions((current) => withConditions(current, finished.suggestions!.conditions));
+        setSuggested(true);
+        setStatus(text.suggested);
+      })
+      .catch(() => {
+        // An expired or dismissed job simply has nothing to offer.
+      });
     return () => {
       active = false;
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", visible);
     };
-  }, [job?.id]);
+  }, [tracked?.id, tracked?.state, project !== null]);
 
-  // A draft is read as soon as it is opened: pasted text directly, a bare link after loading.
+  // A draft is read as soon as it is opened (unless a reading exists already): pasted text
+  // directly, a bare link after loading. The person may stay and watch, or leave.
   useEffect(() => {
-    if (processing && !autoRead.current && (draft.brief.trim() || draft.sourceUrl)) {
+    if (
+      processing &&
+      ready &&
+      !tracked &&
+      !autoRead.current &&
+      (draft.brief.trim() || draft.sourceUrl)
+    ) {
       autoRead.current = true;
-      void suggest();
+      void suggest(false);
     }
-  }, [processing, draft.brief, draft.sourceUrl]);
+  }, [processing, ready, tracked === null, draft.brief, draft.sourceUrl]);
 
   const set = (field: keyof Draft) => (event: { target: { value: string } }) =>
     setDraft((current) => ({ ...current, [field]: event.target.value }));
@@ -470,7 +478,12 @@ export function ProjectEditorPage({
     }
   }
 
-  async function suggest() {
+  /**
+   * Starts reading the listing on the server. Started by hand, the person goes back to the
+   * register and assma tells them when the suggestions are ready; a new capture is kept as a
+   * draft first so the suggestions have a place to wait.
+   */
+  async function suggest(leave = true) {
     setError("");
     setStatus("");
     let brief = draft.brief.trim();
@@ -493,15 +506,33 @@ export function ProjectEditorPage({
       return;
     }
     try {
-      setJob(await api.suggestListing({ text: brief }));
+      let projectId = id;
+      if (!projectId) {
+        const added = await api.addDrafts({ text: brief, url: draft.sourceUrl.trim() });
+        projectId = added.created[0]?.id ?? null;
+        if (!projectId) {
+          setError(copy.projects.quick.existing(1));
+          return;
+        }
+        projectsChanged();
+      }
+      const started = await api.suggestListing({ text: brief, projectId });
+      jobsChanged();
+      if (leave) {
+        setFlash(copy.jobs.started.listing);
+        navigate("/projects");
+      } else {
+        setJob(started);
+      }
     } catch (failure) {
       fail(failure, text.suggestFailed);
     }
   }
 
   async function cancelSuggestion() {
-    if (job) {
-      await api.cancelListingSuggestion(job.id).catch(() => undefined);
+    if (running) {
+      await api.cancelListingSuggestion(running.id).catch(() => undefined);
+      jobsChanged();
     }
     setJob(null);
   }
@@ -526,7 +557,12 @@ export function ProjectEditorPage({
     setErrors({});
     setError("");
     setBusy(true);
+    // Suggestions that went into the form are done with once it is saved.
+    const consumed = taken.current;
     try {
+      if (consumed) {
+        void api.cancelListingSuggestion(consumed).catch(() => undefined);
+      }
       if (project?.draft) {
         // A processed draft continues like a new project: on to the fit check.
         const saved = await api.updateProject(project.id, parsed.data);
@@ -607,7 +643,7 @@ export function ProjectEditorPage({
     );
   }
 
-  const reading = job !== null;
+  const reading = running !== null;
   const manual = !editing && mode === "manual";
 
   return (
@@ -684,11 +720,12 @@ export function ProjectEditorPage({
                   <div className="spinner" aria-hidden="true" />
                   <div>
                     <strong>
-                      {job.state === "queued" && job.position > 0
-                        ? text.queued(job.position)
+                      {running.state === "queued" && running.position > 0
+                        ? text.queued(running.position)
                         : text.suggesting}
                     </strong>
                     <p className="muted small">{text.suggestingHint}</p>
+                    <p className="muted small">{copy.jobs.leaveHint}</p>
                     <button type="button" className="pill" onClick={() => void cancelSuggestion()}>
                       {text.cancel}
                     </button>
@@ -707,7 +744,7 @@ export function ProjectEditorPage({
                   <button
                     type="button"
                     className="button"
-                    onClick={() => void suggest()}
+                    onClick={() => void suggest(true)}
                     disabled={loadingLink}
                   >
                     {text.suggest}

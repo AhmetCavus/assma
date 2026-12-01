@@ -24,7 +24,7 @@ import * as projects from "../projects/project.repository.js";
 import * as repository from "./application.repository.js";
 
 const HOUR = 60 * 60 * 1000;
-const submissionsPerAccount = new RateLimiter(60, HOUR);
+const submissionsPerAccount = new RateLimiter(60, HOUR, "submission");
 /** A clock a little ahead of the server's still counts as "now". */
 const FUTURE_TOLERANCE_MS = 10 * 60 * 1000;
 
@@ -57,7 +57,9 @@ function summaryOf(application: Application, project: Project | undefined): Appl
   };
 }
 
-export async function listApplications(account: Account): Promise<ApplicationSummary[]> {
+export async function listApplications(
+  account: Pick<Account, "id">,
+): Promise<ApplicationSummary[]> {
   const [applications, list] = await Promise.all([
     repository.listApplications(account.id),
     projects.listProjects(account.id),
@@ -117,7 +119,7 @@ export async function createApplication(account: Account, input: unknown): Promi
   if ((await repository.countApplications(account.id)) >= APPLICATION_LIMITS.applications) {
     throw new AssmaError(409, "application_limit");
   }
-  submissionsPerAccount.attempt(account.id);
+  await submissionsPerAccount.attempt(account.id);
 
   let file: { name: string; data: Buffer } | null = null;
   if (parsed.file) {

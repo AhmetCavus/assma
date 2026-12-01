@@ -13,13 +13,21 @@ import type { Account } from "../platform/access.js";
 import { AssmaError } from "../platform/errors.js";
 import { cachedAvailability, inference } from "../platform/inference/provider.js";
 import { RateLimiter } from "../platform/rateLimit.js";
-import { modelJobs, type JobView } from "../platform/modelJobs.js";
+import { DAY, modelJobs, type JobView } from "../platform/modelJobs.js";
 import { readCv } from "./cvImport.reader.js";
 import * as repository from "./experience.repository.js";
 
 const KIND = "cv";
 
-function toCvJob(view: JobView<CvSuggestions>): CvImportJob {
+// The review shows the CV next to what was found, so the text stays until it is applied.
+modelJobs.define<{ text: string }, CvSuggestions>(KIND, {
+  run: ({ text }, _ownerId, signal, progress) => readCv(text, signal, progress),
+  notify: true,
+  keepInput: true,
+  keepFor: 7 * DAY,
+});
+
+function toCvJob(view: JobView<CvSuggestions, { text: string }>): CvImportJob {
   return {
     id: view.id,
     state: view.state,
@@ -29,11 +37,12 @@ function toCvJob(view: JobView<CvSuggestions>): CvImportJob {
     parts: view.progress.parts,
     startedAt: view.startedAt,
     suggestions: view.result,
+    text: view.input?.text ?? null,
     error: view.error,
   };
 }
 
-const importsPerAccount = new RateLimiter(20, 60 * 60 * 1000);
+const importsPerAccount = new RateLimiter(20, 60 * 60 * 1000, "cv-import");
 
 export async function status(): Promise<CvImportStatus> {
   return { available: await cachedAvailability(), model: inference().modelId };
@@ -41,14 +50,12 @@ export async function status(): Promise<CvImportStatus> {
 
 export async function start(account: Account, input: unknown) {
   const { text } = cvImportRequestSchema.parse(input);
-  importsPerAccount.attempt(account.id);
-  return toCvJob(
-    modelJobs.start(account.id, KIND, (signal, progress) => readCv(text, signal, progress)),
-  );
+  await importsPerAccount.attempt(account.id);
+  return toCvJob(await modelJobs.start(account.id, KIND, { text }));
 }
 
 export async function job(account: Account, id: string) {
-  return toCvJob(modelJobs.get<CvSuggestions>(account.id, KIND, id));
+  return toCvJob(await modelJobs.get<CvSuggestions, { text: string }>(account.id, KIND, id));
 }
 
 export async function cancel(account: Account, id: string) {
@@ -79,5 +86,8 @@ export async function apply(account: Account, input: unknown): Promise<CvImportA
     }
   }
   await repository.createReferences(account.id, selection.references);
+  if (selection.jobId) {
+    await modelJobs.consume(account.id, KIND, selection.jobId);
+  }
   return { references: selection.references.length, profileFields };
 }

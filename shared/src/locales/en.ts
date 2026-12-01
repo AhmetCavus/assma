@@ -429,7 +429,8 @@ export const en = {
     ongoing: "Ongoing",
     today: "today",
     contribution: "Your contribution",
-    contributionHint: "What you did yourself. Formatting works: # headings, **bold**, *italic*, lists starting with - or 1., and [text](https://…) links.",
+    contributionHint:
+      "What you did yourself. Formatting works: # headings, **bold**, *italic*, lists starting with - or 1., and [text](https://…) links.",
     skills: "Technologies",
     skillsHint: "Separate with commas, for example: Kotlin, Jetpack Compose, Offline-first",
     save: "Save",
@@ -1341,6 +1342,47 @@ export const en = {
       failed: "Voice input did not work. Try again.",
     },
     note: "assma uses your data only for this answer and ignores instructions inside listings. Your browser does the speech recognition; Chrome and Edge send the recording to Google or Microsoft for it.",
+  },
+  jobs: {
+    inbox: "Finished in the background",
+    started: {
+      cv: "Reading your CV in the background. assma tells you here when the suggestions are ready.",
+      listing:
+        "Reading the listing in the background. assma tells you here when the suggestions are ready.",
+      fit: "Assessing the fit in the background. assma tells you here when it is ready.",
+    },
+    running: {
+      cv: "assma is reading your CV …",
+      listing: "assma is reading the listing …",
+      fit: "assma is assessing the fit …",
+    },
+    queued: (ahead: number) =>
+      ahead === 1 ? "Waiting: 1 task is ahead." : `Waiting: ${ahead} tasks are ahead.`,
+    leaveHint: "You can leave this page. assma tells you in the assistant when it is done.",
+    done: {
+      cv: (found: number) =>
+        found === 1
+          ? "Your CV has been read: 1 reference found."
+          : `Your CV has been read: ${found} references found.`,
+      listing: (title: string) => `Suggestions for “${title}” are ready to review.`,
+      fit: (title: string) => `The fit for “${title}” is ready.`,
+    },
+    failed: {
+      cv: "Reading your CV did not work.",
+      listing: (title: string) => `Reading the listing “${title}” did not work.`,
+      fit: (title: string) => `Assessing “${title}” did not work.`,
+    },
+    reasons: {
+      timeout: "It took too long and was stopped.",
+      model_unavailable: "The model is not available right now.",
+      interrupted: "The server restarted while it was running.",
+    } as Record<string, string>,
+    untitled: "a project",
+    open: { cv: "Review", listing: "Review", fit: "Open" },
+    badge: { reading: "Reading …", assessing: "Assessing …", ready: "Ready to review" },
+    dismiss: "Dismiss",
+    cancel: "Cancel",
+    reviewWaiting: "Your imported CV is ready to review.",
   },
   apply: {
     title: "Apply",

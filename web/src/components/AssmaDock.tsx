@@ -6,9 +6,11 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { ASSISTANT_LIMITS } from "@assma/shared";
+import { ASSISTANT_LIMITS, type JobSummary } from "@assma/shared";
 import { useAssistant } from "../lib/assistant";
+import { jobPath, useJobs } from "../lib/jobs";
 import type { Preferences } from "../lib/preferences";
+import { navigate } from "../lib/router";
 import { GrapeMark } from "./GrapeMark";
 
 const PATHS = {
@@ -92,6 +94,69 @@ function History({ preferences, onClose }: { preferences: Preferences; onClose: 
   );
 }
 
+/** What a finished background job tells the person. */
+function noticeOf(job: JobSummary, preferences: Preferences): string {
+  const text = preferences.copy.jobs;
+  const title = job.title || text.untitled;
+  const reason = job.error ? (text.reasons[job.error] ?? "") : "";
+  if (job.state === "done") {
+    return job.kind === "cv"
+      ? text.done.cv(job.found)
+      : job.kind === "listing"
+        ? text.done.listing(title)
+        : text.done.fit(title);
+  }
+  const failed =
+    job.kind === "cv"
+      ? text.failed.cv
+      : job.kind === "listing"
+        ? text.failed.listing(title)
+        : text.failed.fit(title);
+  return reason ? `${failed} ${reason}` : failed;
+}
+
+/** Work that finished in the background while the person was elsewhere. */
+function Notices({ preferences }: { preferences: Preferences }) {
+  const text = preferences.copy.jobs;
+  const { unseen, markSeen } = useJobs();
+  if (unseen.length === 0) {
+    return null;
+  }
+  return (
+    <section className="dock-notices" aria-label={text.inbox} aria-live="polite">
+      {unseen.slice(0, 3).map((job) => (
+        <div
+          key={job.id}
+          className={`dock-notice-item ${job.state === "failed" ? "is-failed" : ""}`}
+        >
+          <p>{noticeOf(job, preferences)}</p>
+          {job.kind !== "assistant" && (
+            <button
+              type="button"
+              className="button small"
+              onClick={() => {
+                markSeen(job.id);
+                navigate(jobPath(job));
+              }}
+            >
+              {text.open[job.kind]}
+            </button>
+          )}
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => markSeen(job.id)}
+            aria-label={text.dismiss}
+            title={text.dismiss}
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /**
  * assma's place on every signed-in page: the grape to talk to, what it says, a field to
  * write in and the services of the open page as suggestions.
@@ -99,6 +164,7 @@ function History({ preferences, onClose }: { preferences: Preferences; onClose: 
 export function AssmaDock({ preferences }: { preferences: Preferences }) {
   const text = preferences.copy.assistant;
   const assistant = useAssistant();
+  const { unseen } = useJobs();
   const { phase, exchange, view } = assistant;
   const [input, setInput] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -304,6 +370,12 @@ export function AssmaDock({ preferences }: { preferences: Preferences }) {
       aria-label={text.label}
     >
       {historyOpen && <History preferences={preferences} onClose={() => setHistoryOpen(false)} />}
+      {!compact && <Notices preferences={preferences} />}
+      {compact && unseen.length > 0 && (
+        <span className="orb-badge" aria-label={preferences.copy.jobs.inbox}>
+          {unseen.length}
+        </span>
+      )}
       <div className="dock-bar">
         <button
           type="button"

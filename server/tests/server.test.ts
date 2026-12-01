@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { allowedOrigins, configurationProblems } from "../src/config.ts";
-import { RateLimiter } from "../src/platform/rateLimit.ts";
+import { MemoryLimitStore, RateLimiter } from "../src/platform/rateLimit.ts";
 import { issuedBeforeCutoff, roleAllowed, sessionClaimsSchema } from "../src/platform/session.ts";
 
 const valid = {
@@ -76,10 +76,24 @@ test("the admin area admits admin and root only", () => {
   assert.equal(roleAllowed("root", true), true);
 });
 
-test("the attempt limiter blocks after the limit and resets after the window", () => {
-  const limiter = new RateLimiter(2, 1000);
-  assert.equal(limiter.allow("k", 0), true);
-  assert.equal(limiter.allow("k", 1), true);
-  assert.equal(limiter.allow("k", 2), false);
-  assert.equal(limiter.allow("k", 1001), true);
+test("the attempt limiter blocks after the limit and resets after the window", async () => {
+  const limiter = new RateLimiter(2, 1000, "test");
+  assert.equal(await limiter.allow("k", 0), true);
+  assert.equal(await limiter.allow("k", 1), true);
+  assert.equal(await limiter.allow("k", 2), false);
+  assert.equal(await limiter.allow("k", 1001), true);
+});
+
+test("limiters sharing a store count together, and only their own keys", async () => {
+  const store = new MemoryLimitStore();
+  // Two API processes, each with its own limiter object, counting into one store.
+  const first = new RateLimiter(2, 1000, "login", store);
+  const second = new RateLimiter(2, 1000, "login", store);
+  const other = new RateLimiter(2, 1000, "import", store);
+  assert.equal(await first.allow("k", 0), true);
+  assert.equal(await second.allow("k", 1), true);
+  assert.equal(await first.allow("k", 2), false);
+  assert.equal(await other.allow("k", 3), true);
+  await second.clear("k");
+  assert.equal(await first.allow("k", 4), true);
 });

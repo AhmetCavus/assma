@@ -102,7 +102,7 @@ test("an applied selection is validated like manual entries", () => {
     }).success,
     false,
   );
-  assert.deepEqual(cvImportApplySchema.parse({}), { profile: null, references: [] });
+  assert.deepEqual(cvImportApplySchema.parse({}), { profile: null, references: [], jobId: null });
 });
 
 test("long CVs split at paragraph breaks, overlap, and cover the whole text", () => {

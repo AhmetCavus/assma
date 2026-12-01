@@ -15,7 +15,7 @@ import {
 import * as applications from "../applications/application.repository.js";
 import type { Account } from "../platform/access.js";
 import { AssmaError, notFound } from "../platform/errors.js";
-import { modelJobs, type JobView } from "../platform/modelJobs.js";
+import { DAY, modelJobs, type JobView } from "../platform/modelJobs.js";
 import { RateLimiter } from "../platform/rateLimit.js";
 import { FetchRefused, safeFetch } from "../platform/safeFetch.js";
 import { readListing } from "./listing.reader.js";
@@ -23,9 +23,17 @@ import { listingText } from "./listingText.js";
 import * as repository from "./project.repository.js";
 
 const HOUR = 60 * 60 * 1000;
-const fetchesPerAccount = new RateLimiter(60, HOUR);
-const suggestionsPerAccount = new RateLimiter(40, HOUR);
+const fetchesPerAccount = new RateLimiter(60, HOUR, "listing-fetch");
+const suggestionsPerAccount = new RateLimiter(40, HOUR, "listing-suggest");
 const KIND = "listing";
+
+// Suggestions wait on the job until the person opens the project to review them.
+modelJobs.define<{ text: string }, ListingSuggestions>(KIND, {
+  run: ({ text }, _ownerId, signal, progress) => readListing(text, signal, progress),
+  notify: true,
+  keepInput: false,
+  keepFor: 7 * DAY,
+});
 
 export const listProjects = (account: Account) => repository.listProjects(account.id);
 
@@ -117,7 +125,7 @@ export async function deleteProject(account: Account, id: string) {
 /** Loads a public listing page as text. Gated portals and blocked addresses report a code. */
 export async function fetchListing(account: Account, input: unknown): Promise<ListingFetchResult> {
   const { url } = listingFetchRequestSchema.parse(input);
-  fetchesPerAccount.attempt(account.id);
+  await fetchesPerAccount.attempt(account.id);
   try {
     const page = await safeFetch(url);
     const text = listingText(page.body, page.contentType).slice(0, PROJECT_LIMITS.brief);
@@ -139,21 +147,23 @@ function toListingJob(view: JobView<ListingSuggestions>): ListingJob {
     state: view.state,
     position: view.position,
     startedAt: view.startedAt,
+    projectId: view.subject,
     suggestions: view.result,
     error: view.error,
   };
 }
 
 export async function suggest(account: Account, input: unknown) {
-  const { text } = listingSuggestRequestSchema.parse(input);
-  suggestionsPerAccount.attempt(account.id);
-  return toListingJob(
-    modelJobs.start(account.id, KIND, (signal, progress) => readListing(text, signal, progress)),
-  );
+  const { text, projectId } = listingSuggestRequestSchema.parse(input);
+  if (projectId) {
+    await getProject(account, projectId);
+  }
+  await suggestionsPerAccount.attempt(account.id);
+  return toListingJob(await modelJobs.start(account.id, KIND, { text }, projectId));
 }
 
 export async function suggestion(account: Account, id: string) {
-  return toListingJob(modelJobs.get<ListingSuggestions>(account.id, KIND, id));
+  return toListingJob(await modelJobs.get<ListingSuggestions>(account.id, KIND, id));
 }
 
 export async function cancelSuggestion(account: Account, id: string) {

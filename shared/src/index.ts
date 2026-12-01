@@ -5,6 +5,7 @@ export * from "./projects.js";
 export * from "./fit.js";
 export * from "./applications.js";
 export * from "./assistant.js";
+export * from "./jobs.js";
 export * from "./progress.js";
 export * from "./terms.js";
 export * from "./usage.js";

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   assessProject,
   candidateFingerprint,
+  isRunning,
   listingFingerprint,
   requirementsOf,
   skillMatches,
@@ -26,7 +27,8 @@ import {
   useEconomicPreferences,
   useExperience,
 } from "../lib/assessment";
-import { takeAutoAssess } from "../lib/flash";
+import { setFlash, takeAutoAssess } from "../lib/flash";
+import { jobsChanged, useJobs } from "../lib/jobs";
 import type { Preferences } from "../lib/preferences";
 import { useAssistantPage } from "../lib/assistant";
 import { projectsChanged } from "../lib/projects";
@@ -52,6 +54,7 @@ export function ProjectFitPage({
   const experience = useExperience(api, expired);
   const economic = useEconomicPreferences(api, expired);
   const [job, setJob] = useState<FitJob | null>(null);
+  const { latest, markSeen } = useJobs();
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
 
@@ -68,11 +71,19 @@ export function ProjectFitPage({
     setError(messages[apiError.code] ?? copy.common.error);
   }
 
-  async function startAssessment() {
+  /** Starts a (re)assessment. It runs on the server; the person may stay or leave. */
+  async function startAssessment(leave = false) {
     setError("");
     setStatus("");
     try {
       setJob(await api.startFit(id));
+      jobsChanged();
+      if (leave) {
+        setFlash(copy.jobs.started.fit);
+        navigate("/projects");
+      } else {
+        setStatus(copy.jobs.started.fit);
+      }
     } catch (failure) {
       fail(failure);
     }
@@ -93,8 +104,9 @@ export function ProjectFitPage({
         }
         setProject(loaded);
         // A project just captured with "save and check fit" is assessed right away.
+        // It runs in the background, so the person goes back to the register meanwhile.
         if (takeAutoAssess(id) && requirementsOf(loaded).length > 0) {
-          void startAssessment();
+          void startAssessment(true);
         }
       })
       .catch((failure: unknown) => active && fail(failure));
@@ -103,53 +115,36 @@ export function ProjectFitPage({
     };
   }, [api, id]);
 
+  // The workspace follows every job; this page reacts when the one for this project ends.
+  const tracked = latest("fit", id);
+  const running = tracked && isRunning(tracked) ? tracked : job;
   useEffect(() => {
-    if (!job) {
+    if (!tracked || isRunning(tracked) || tracked.seen) {
       return;
     }
-    let active = true;
-    const poll = async () => {
-      try {
-        const next = await api.fitJob(id, job.id);
-        if (!active) {
-          return;
-        }
-        if (next.state === "done") {
-          setJob(null);
-          setProject(await api.project(id));
-          projectsChanged();
-        } else if (next.state === "failed") {
-          setJob(null);
-          setError(
-            next.error === "timeout"
-              ? text.timeout
-              : next.error === "model_unavailable"
-                ? text.modelUnavailable
-                : text.failed,
-          );
-        } else {
-          setJob(next);
-        }
-      } catch (failure) {
-        if (active) {
-          setJob(null);
-          fail(failure);
-        }
-      }
-    };
-    const timer = window.setInterval(() => void poll(), 2000);
-    const visible = () => document.visibilityState === "visible" && void poll();
-    document.addEventListener("visibilitychange", visible);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", visible);
-    };
-  }, [job?.id]);
+    markSeen(tracked.id);
+    setJob(null);
+    if (tracked.state === "done") {
+      setStatus("");
+      void api
+        .project(id)
+        .then(setProject)
+        .catch((failure: unknown) => fail(failure));
+    } else {
+      setError(
+        tracked.error === "timeout"
+          ? text.timeout
+          : tracked.error === "model_unavailable"
+            ? text.modelUnavailable
+            : text.failed,
+      );
+    }
+  }, [tracked?.id, tracked?.state]);
 
   async function cancel() {
-    if (job) {
-      await api.cancelFit(id, job.id).catch(() => undefined);
+    if (running) {
+      await api.cancelFit(id, running.id).catch(() => undefined);
+      jobsChanged();
     }
     setJob(null);
   }
@@ -254,7 +249,7 @@ export function ProjectFitPage({
   const requirementCount = project ? requirementsOf(project).length : 0;
   const assistantCanAssess = project !== null && requirementCount > 0;
   useAssistantPage({
-    services: assistantCanAssess && !job ? { assess_fit: startAssessment } : {},
+    services: assistantCanAssess && !running ? { assess_fit: () => startAssessment() } : {},
   });
 
   if (!project || !experience || !economic) {
@@ -289,7 +284,7 @@ export function ProjectFitPage({
       type="button"
       className={primary ? "button" : "pill"}
       onClick={() => void startAssessment()}
-      disabled={!canAssess || job !== null}
+      disabled={!canAssess || Boolean(running)}
     >
       {label}
     </button>
@@ -340,16 +335,17 @@ export function ProjectFitPage({
         </p>
       )}
 
-      {job ? (
+      {running ? (
         <section className="card progress-card" aria-live="polite">
           <div className="spinner" aria-hidden="true" />
           <div>
             <h2>
-              {job.state === "queued" && job.position > 0
-                ? text.queued(job.position)
+              {running.state === "queued" && running.position > 0
+                ? text.queued(running.position)
                 : text.assessing}
             </h2>
             <p className="muted">{text.assessingHint}</p>
+            <p className="muted small">{copy.jobs.leaveHint}</p>
             <button type="button" className="pill" onClick={() => void cancel()}>
               {text.cancel}
             </button>

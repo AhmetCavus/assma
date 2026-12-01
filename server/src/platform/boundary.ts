@@ -18,7 +18,7 @@ const SEALED_COLLECTIONS =
   /^\/collection\/(assmaaccountsecurity|assmaexperienceprofile|assmaexperiencereference|assmaproject|assmaprofileimage|assmaapplication|assmaapplicationfile)(\/|$)/i;
 const PLATFORM_LOGIN = /^\/authenticate\/?$/;
 const ASSMA_API = "/api/assma/";
-const platformLogins = new RateLimiter(40, 15 * 60 * 1000);
+const platformLogins = new RateLimiter(40, 15 * 60 * 1000, "platform-login");
 
 export function installBoundaryFirst(server: YappioServer, allowedOrigins: string[]): void {
   const boundary: RequestHandler = (request, response, next) => {
@@ -53,23 +53,29 @@ export function installBoundaryFirst(server: YappioServer, allowedOrigins: strin
       response.status(404).json({ success: false, error: "not_found" });
       return;
     }
-    if (
-      request.method === "POST" &&
-      PLATFORM_LOGIN.test(request.path) &&
-      !platformLogins.allow(clientAddress(request))
-    ) {
-      response.status(429).json({ success: false, error: "too_many_attempts" });
+    if (request.method === "POST" && PLATFORM_LOGIN.test(request.path)) {
+      platformLogins.allow(clientAddress(request)).then((allowed) => {
+        if (allowed) {
+          route();
+        } else {
+          response.status(429).json({ success: false, error: "too_many_attempts" });
+        }
+      }, next);
       return;
     }
-    if (request.path === SESSION_INITIALIZATION && request.method === "POST") {
+    route();
+
+    function route() {
+      if (request.path === SESSION_INITIALIZATION && request.method === "POST") {
+        next();
+        return;
+      }
+      if (PLATFORM_MANAGEMENT.test(request.path)) {
+        requireAccount(true)(request, response, next);
+        return;
+      }
       next();
-      return;
     }
-    if (PLATFORM_MANAGEMENT.test(request.path)) {
-      requireAccount(true)(request, response, next);
-      return;
-    }
-    next();
   };
   const app = server as Express;
   app.use(boundary);

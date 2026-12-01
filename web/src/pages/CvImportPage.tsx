@@ -18,6 +18,7 @@ import {
 } from "@assma/shared";
 import { extractCvText, ExtractionError } from "../lib/cvText";
 import { setFlash } from "../lib/flash";
+import { jobsChanged, useJobs } from "../lib/jobs";
 import type { Preferences } from "../lib/preferences";
 import { linkHandler, navigate } from "../lib/router";
 import type { Session } from "../lib/session";
@@ -26,7 +27,6 @@ import { PencilIcon, ReferenceForm } from "./ExperiencePage";
 type Step = "choose" | "extracting" | "reading" | "review";
 type Reviewed = ReferenceSuggestion & { key: number; selected: boolean; known: boolean };
 
-const JOB_KEY = "assma.cvImport";
 const PROFILE_FIELDS = [
   "name",
   "headline",
@@ -76,38 +76,6 @@ function describeField(
   }
 }
 
-// The running job survives a reload in this tab; storage may be unavailable.
-function remember(value: { id: string; text: string } | null): void {
-  try {
-    if (value) {
-      sessionStorage.setItem(JOB_KEY, JSON.stringify(value));
-    } else {
-      sessionStorage.removeItem(JOB_KEY);
-    }
-  } catch {
-    // Without storage a reload simply starts over.
-  }
-}
-
-function remembered(): { id: string; text: string } | null {
-  try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(JOB_KEY) ?? "null");
-    if (
-      value &&
-      typeof value === "object" &&
-      "id" in value &&
-      "text" in value &&
-      typeof value.id === "string" &&
-      typeof value.text === "string"
-    ) {
-      return { id: value.id, text: value.text };
-    }
-  } catch {
-    // Ignore unreadable storage.
-  }
-  return null;
-}
-
 const valid = (suggestion: ReferenceSuggestion) =>
   referenceInputSchema.safeParse(suggestionInput(suggestion)).success;
 
@@ -136,6 +104,7 @@ export function CvImportPage({
   const [dragging, setDragging] = useState(false);
   const [now, setNow] = useState(Date.now());
   const fileInput = useRef<HTMLInputElement>(null);
+  const { markSeen } = useJobs();
 
   function fail(failure: unknown, fallback = copy.common.error) {
     const apiError = toApiError(failure);
@@ -155,20 +124,34 @@ export function CvImportPage({
     setError(messages[apiError.code] ?? fallback);
   }
 
+  // The import runs on the server: coming back here picks up the latest one, from any device.
   useEffect(() => {
     let active = true;
-    Promise.all([api.cvImportStatus(), api.experience()])
-      .then(([status, current]) => {
+    Promise.all([api.cvImportStatus(), api.experience(), api.jobs()])
+      .then(async ([status, current, jobs]) => {
         if (!active) {
           return;
         }
         setAvailable(status.available);
         setExperience(current);
-        const previous = remembered();
-        if (previous) {
-          setSource(previous.text);
-          setJob({ id: previous.id } as CvImportJob);
+        const latest = jobs.find((entry) => entry.kind === "cv");
+        if (!latest) {
+          return;
+        }
+        if (latest.state === "queued" || latest.state === "reading") {
+          setJob({ id: latest.id } as CvImportJob);
           setStep("reading");
+        } else if (latest.state === "done") {
+          const finished = await api.cvImport(latest.id);
+          if (active && finished.suggestions) {
+            markSeen(latest.id);
+            setJob(finished);
+            setSource(finished.text ?? "");
+            review(finished, current);
+          }
+        } else if (!latest.seen) {
+          markSeen(latest.id);
+          setError(latest.error === "timeout" ? text.timeout : text.failed);
         }
       })
       .catch((failure: unknown) => active && fail(failure));
@@ -191,16 +174,16 @@ export function CvImportPage({
         }
         setJob(next);
         if (next.state === "done" && next.suggestions) {
-          remember(null);
+          markSeen(next.id);
+          setSource(next.text ?? "");
           review(next, experience);
         } else if (next.state === "failed") {
-          remember(null);
+          markSeen(next.id);
           setError(next.error === "timeout" ? text.timeout : text.failed);
           setStep("choose");
         }
       } catch (failure) {
         if (active) {
-          remember(null);
           fail(failure);
           setStep("choose");
         }
@@ -254,10 +237,11 @@ export function CvImportPage({
     setError("");
     setSource(request.data.text);
     try {
-      const started = await api.startCvImport({ text: request.data.text });
-      remember({ id: started.id, text: request.data.text });
-      setJob(started);
-      setStep("reading");
+      await api.startCvImport({ text: request.data.text });
+      // Nobody has to wait here: the assistant reports when the suggestions are ready.
+      jobsChanged();
+      setFlash(copy.jobs.started.cv);
+      navigate("/experience");
     } catch (failure) {
       fail(failure, text.failed);
       setStep("choose");
@@ -282,8 +266,8 @@ export function CvImportPage({
   async function cancel() {
     if (job) {
       await api.cancelCvImport(job.id).catch(() => undefined);
+      jobsChanged();
     }
-    remember(null);
     setJob(null);
     setStep("choose");
   }
@@ -301,7 +285,9 @@ export function CvImportPage({
       const result = await api.applyCvImport({
         profile: includeProfile ? profile : null,
         references: chosen.map(suggestionInput),
+        jobId: job?.id ?? null,
       });
+      jobsChanged();
       setFlash(copy.experience.imported(result.references, result.profileFields.length));
       navigate("/experience");
     } catch (failure) {
@@ -510,6 +496,7 @@ export function CvImportPage({
                     </span>
                   )}
                 </p>
+                <p className="muted small">{copy.jobs.leaveHint}</p>
                 <button type="button" className="pill" onClick={() => void cancel()}>
                   {text.cancel}
                 </button>

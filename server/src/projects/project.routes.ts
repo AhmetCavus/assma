@@ -7,7 +7,7 @@ import * as assessment from "../assessment/assessment.service.js";
 import * as fit from "./fit.service.js";
 import * as service from "./project.service.js";
 
-const jobId = z.string().uuid();
+const jobId = identifier;
 
 /** The signed-in person's own projects; every query is scoped to them. */
 export const projectRoutes = Router();

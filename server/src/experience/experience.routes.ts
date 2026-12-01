@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { identifier } from "@assma/shared";
 
-const jobId = z.string().uuid();
+const jobId = identifier;
 import { accountOf } from "../platform/access.js";
 import { endpoint } from "../platform/endpoint.js";
 import * as cvImport from "./cvImport.service.js";

@@ -15,6 +15,7 @@ import {
   type JsonSchema,
 } from "../src/platform/inference/provider.ts";
 import { strictSchema } from "../src/platform/inference/schema.ts";
+import { MemoryJobStore } from "../src/platform/jobStore.ts";
 import { ModelJobs } from "../src/platform/modelJobs.ts";
 import { FIT_SCHEMA, fitMessages } from "../src/projects/fit.prompt.ts";
 import { LISTING_SCHEMA, listingMessages } from "../src/projects/listing.prompt.ts";
@@ -770,13 +771,21 @@ test("listing and CV readers produce valid suggestions through each provider", a
 });
 
 test("the queue reports setup problems as model_unavailable and broken answers as unreadable", async () => {
-  const jobs = new ModelJobs();
+  const jobs = new ModelJobs(new MemoryJobStore());
+  let failure: unknown = null;
+  jobs.define("cv", {
+    run: async () => {
+      throw failure;
+    },
+    notify: false,
+    keepInput: false,
+    keepFor: 60_000,
+  });
   const outcome = async (error: unknown) => {
-    const job = jobs.start("a", "cv", async () => {
-      throw error;
-    });
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    return jobs.get("a", "cv", job.id).error;
+    failure = error;
+    const job = await jobs.start("a", "cv", {});
+    await jobs.idle();
+    return (await jobs.get("a", "cv", job.id)).error;
   };
   const warn = console.warn;
   const logged: string[] = [];

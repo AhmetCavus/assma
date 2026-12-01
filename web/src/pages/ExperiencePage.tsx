@@ -25,6 +25,7 @@ import {
 } from "@assma/shared";
 import type { ZodError } from "zod";
 import { takeFlash } from "../lib/flash";
+import { JobBanner } from "../components/JobBanner";
 import { preparePhoto } from "../lib/photo";
 import type { Preferences } from "../lib/preferences";
 import {
@@ -265,6 +266,7 @@ export function ExperiencePage({
       <p className="status" aria-live="polite">
         {status}
       </p>
+      <JobBanner kind="cv" session={session} preferences={preferences} />
       {error && (
         <p className="alert error" role="alert">
           {error}
@@ -991,7 +993,8 @@ export function ReferenceForm({
   const [busy, setBusy] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const set =
-    (field: Exclude<keyof ReferenceDraft, "ongoing" | "links">) => (event: { target: { value: string } }) =>
+    (field: Exclude<keyof ReferenceDraft, "ongoing" | "links">) =>
+    (event: { target: { value: string } }) =>
       setValues((current) => ({ ...current, [field]: event.target.value }));
 
   useEffect(() => {
@@ -1120,7 +1123,8 @@ function LinkRows({
     <fieldset className="certificate-rows link-rows">
       <legend>{text.links}</legend>
       {links.map((link, index) => {
-        const invalid = Boolean(error) && link.trim() !== "" && !referenceLinkSchema.safeParse(link).success;
+        const invalid =
+          Boolean(error) && link.trim() !== "" && !referenceLinkSchema.safeParse(link).success;
         return (
           <div key={index} className="link-row">
             <Icon name="link" size={16} />
@@ -1134,7 +1138,9 @@ function LinkRows({
               placeholder="https://"
               value={link}
               onChange={(event) =>
-                onChange(links.map((value, position) => (position === index ? event.target.value : value)))
+                onChange(
+                  links.map((value, position) => (position === index ? event.target.value : value)),
+                )
               }
               maxLength={EXPERIENCE_LIMITS.link}
               aria-invalid={invalid || undefined}

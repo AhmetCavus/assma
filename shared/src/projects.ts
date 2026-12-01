@@ -356,7 +356,11 @@ export const listingFetchResultSchema = z.object({
 });
 export type ListingFetchResult = z.infer<typeof listingFetchResultSchema>;
 
-export const listingSuggestRequestSchema = z.object({ text: briefText });
+export const listingSuggestRequestSchema = z.object({
+  text: briefText,
+  /** The project (usually a draft) the suggestions are for; they wait there for review. */
+  projectId: identifier.nullable().default(null),
+});
 export type ListingSuggestRequest = z.input<typeof listingSuggestRequestSchema>;
 
 /** Field suggestions from a listing, already within the project limits. */
@@ -379,6 +383,7 @@ export const listingJobSchema = z.object({
   state: z.enum(["queued", "reading", "done", "failed"]),
   position: z.number().int().min(0),
   startedAt: z.string().datetime(),
+  projectId: identifier.nullable().default(null),
   suggestions: listingSuggestionsSchema.nullable(),
   error: z.string().nullable(),
 });

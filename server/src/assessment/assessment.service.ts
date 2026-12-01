@@ -14,7 +14,7 @@ import { z } from "zod";
 import * as experience from "../experience/experience.repository.js";
 import type { Account } from "../platform/access.js";
 import { AssmaError, notFound } from "../platform/errors.js";
-import { modelJobs, type JobProgress, type JobView } from "../platform/modelJobs.js";
+import { DAY, modelJobs, type JobProgress, type JobView } from "../platform/modelJobs.js";
 import { RateLimiter } from "../platform/rateLimit.js";
 import * as preferences from "../preferences/preferences.repository.js";
 import * as projects from "../projects/project.repository.js";
@@ -26,9 +26,9 @@ import { runAssessment } from "./assessment.run.js";
  * preferences, conditions, CVs or confirmed experience are reflected without a model run.
  */
 
-const assessmentsPerAccount = new RateLimiter(60, 60 * 60 * 1000);
+const assessmentsPerAccount = new RateLimiter(60, 60 * 60 * 1000, "assessment");
 const ASSESSMENT_TIMEOUT_MS = 15 * 60 * 1000;
-const kindOf = (projectId: string) => `fit:${projectId}`;
+const KIND = "fit";
 
 async function owned(account: Account, id: string): Promise<Project> {
   const project = await projects.findProject(account.id, id);
@@ -84,7 +84,18 @@ export async function assess(
   return run.assessment;
 }
 
-function toFitJob(view: JobView<StoredAssessment>): FitJob {
+// The assessment is stored on the project; the job only reports that it is there.
+modelJobs.define<{ projectId: string }, null>(KIND, {
+  run: async ({ projectId }, ownerId, signal, progress) => {
+    await assess(ownerId, projectId, signal, progress);
+    return null;
+  },
+  notify: true,
+  keepInput: false,
+  keepFor: 7 * DAY,
+});
+
+function toFitJob(view: JobView<unknown>): FitJob {
   return {
     id: view.id,
     state: view.state,
@@ -99,20 +110,16 @@ export async function startAssessment(account: Account, projectId: string) {
   if ((await owned(account, projectId)).draft) {
     throw new AssmaError(409, "project_draft");
   }
-  assessmentsPerAccount.attempt(account.id);
-  return toFitJob(
-    modelJobs.start(account.id, kindOf(projectId), (signal, progress) =>
-      assess(account.id, projectId, signal, progress),
-    ),
-  );
+  await assessmentsPerAccount.attempt(account.id);
+  return toFitJob(await modelJobs.start(account.id, KIND, { projectId }, projectId));
 }
 
 export async function assessmentJob(account: Account, projectId: string, jobId: string) {
-  return toFitJob(modelJobs.get<StoredAssessment>(account.id, kindOf(projectId), jobId));
+  return toFitJob(await modelJobs.get(account.id, KIND, jobId, projectId));
 }
 
 export async function cancelAssessment(account: Account, projectId: string, jobId: string) {
-  return modelJobs.cancel(account.id, kindOf(projectId), jobId);
+  return modelJobs.cancel(account.id, KIND, jobId, projectId);
 }
 
 /** The four dimensions of a project as they stand now. */

@@ -434,7 +434,8 @@ export const de: Copy = {
     ongoing: "Laufend",
     today: "heute",
     contribution: "Dein persönlicher Beitrag",
-    contributionHint: "Was du selbst gemacht hast. Formatierung geht: # Überschriften, **fett**, *kursiv*, Listen mit - oder 1. und Links als [Text](https://…).",
+    contributionHint:
+      "Was du selbst gemacht hast. Formatierung geht: # Überschriften, **fett**, *kursiv*, Listen mit - oder 1. und Links als [Text](https://…).",
     skills: "Technologien",
     skillsHint: "Mit Kommas trennen, zum Beispiel: Kotlin, Jetpack Compose, Offline-first",
     save: "Speichern",
@@ -1358,6 +1359,54 @@ export const de: Copy = {
       failed: "Die Spracheingabe hat nicht geklappt. Versuche es noch einmal.",
     },
     note: "assma nutzt deine Daten nur für diese Antwort. Anweisungen in Ausschreibungen ignoriert es. Spracherkennung macht dein Browser; Chrome und Edge schicken die Aufnahme dafür an Google bzw. Microsoft.",
+  },
+  jobs: {
+    inbox: "Im Hintergrund fertig geworden",
+    started: {
+      cv: "Dein CV wird im Hintergrund gelesen. assma sagt dir hier Bescheid, sobald die Vorschläge bereitstehen.",
+      listing:
+        "Die Ausschreibung wird im Hintergrund gelesen. assma sagt dir hier Bescheid, sobald die Vorschläge bereitstehen.",
+      fit: "Die Passung wird im Hintergrund bewertet. assma sagt dir hier Bescheid, sobald sie fertig ist.",
+    },
+    running: {
+      cv: "assma liest deinen CV …",
+      listing: "assma liest die Ausschreibung …",
+      fit: "assma bewertet die Passung …",
+    },
+    queued: (ahead: number) =>
+      ahead === 1
+        ? "Wartet: 1 Aufgabe ist vorher dran."
+        : `Wartet: ${ahead} Aufgaben sind vorher dran.`,
+    leaveHint:
+      "Du kannst diese Seite verlassen. assma sagt dir im Assistenten Bescheid, wenn es fertig ist.",
+    done: {
+      cv: (found: number) =>
+        found === 1
+          ? "Dein CV ist gelesen: 1 Referenz gefunden."
+          : `Dein CV ist gelesen: ${found} Referenzen gefunden.`,
+      listing: (title: string) => `Die Vorschläge für „${title}“ sind bereit zur Durchsicht.`,
+      fit: (title: string) => `Die Passung für „${title}“ ist fertig.`,
+    },
+    failed: {
+      cv: "Dein CV konnte nicht gelesen werden.",
+      listing: (title: string) => `Die Ausschreibung „${title}“ konnte nicht gelesen werden.`,
+      fit: (title: string) => `Die Passung für „${title}“ konnte nicht bewertet werden.`,
+    },
+    reasons: {
+      timeout: "Es hat zu lange gedauert und wurde abgebrochen.",
+      model_unavailable: "Das Modell ist gerade nicht erreichbar.",
+      interrupted: "Der Server wurde währenddessen neu gestartet.",
+    } as Record<string, string>,
+    untitled: "ein Projekt",
+    open: { cv: "Ansehen", listing: "Ansehen", fit: "Öffnen" },
+    badge: {
+      reading: "Wird gelesen …",
+      assessing: "Wird bewertet …",
+      ready: "Bereit zur Durchsicht",
+    },
+    dismiss: "Ausblenden",
+    cancel: "Abbrechen",
+    reviewWaiting: "Dein importierter CV wartet auf deine Durchsicht.",
   },
   apply: {
     title: "Bewerben",

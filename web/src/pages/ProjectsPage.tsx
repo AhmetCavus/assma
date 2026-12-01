@@ -12,6 +12,7 @@ import {
 } from "@assma/shared";
 import { AssessmentCell } from "../components/Assessment";
 import { Icon } from "../components/Icon";
+import { JobTag } from "../components/JobBanner";
 import { QuickAdd } from "../components/QuickAdd";
 import { candidateFrom, cvInputOf, useEconomicPreferences, useExperience } from "../lib/assessment";
 import type { Preferences } from "../lib/preferences";
@@ -169,6 +170,7 @@ export function ProjectsPage({
                     )}
                   </span>
                 </span>
+                <JobTag kind="listing" subject={project.id} preferences={preferences} />
                 <span className="muted small draft-date">
                   {date.format(new Date(project.createdAt))}
                 </span>
@@ -279,6 +281,7 @@ export function ProjectsPage({
                   <td data-label={text.columnTech}>{project.tech.slice(0, 3).join(" · ")}</td>
                   <td data-label={text.columnDate}>{date.format(new Date(project.createdAt))}</td>
                   <td data-label={text.columnFit}>
+                    <JobTag kind="fit" subject={project.id} preferences={preferences} />
                     <AssessmentCell
                       summary={summaries.get(project.id) ?? null}
                       legacyScore={project.fit ? project.fit.score : undefined}

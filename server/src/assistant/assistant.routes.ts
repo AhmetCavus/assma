@@ -1,10 +1,10 @@
 import { Router } from "express";
-import { z } from "zod";
+import { identifier } from "@assma/shared";
 import { accountOf } from "../platform/access.js";
 import { endpoint } from "../platform/endpoint.js";
 import * as service from "./assistant.service.js";
 
-const jobId = z.string().uuid();
+const jobId = identifier;
 
 /** The assma assistant: one question at a time per person, answered on the model queue. */
 export const assistantRoutes = Router();

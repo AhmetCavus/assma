@@ -35,6 +35,14 @@ const { applicationRoutes } = await import("./applications/application.routes.js
 const { preferenceRoutes } = await import("./preferences/preferences.routes.js");
 const { savedCvRoutes } = await import("./savedCvs/savedCv.routes.js");
 const { APP_VERSION } = await import("./platform/version.js");
+const { jobRoutes } = await import("./jobs/jobs.routes.js");
+const { modelJobs } = await import("./platform/modelJobs.js");
+const { useLimitStore } = await import("./platform/rateLimit.js");
+const { MongoLimitStore } = await import("./platform/rateLimit.mongo.js");
+
+// Attempt limits and model jobs live in shared-mongo, so any number of API processes can
+// run side by side: they count into the same windows and share one model queue.
+useLimitStore(new MongoLimitStore());
 
 const app = new Yappio({
   platform: {
@@ -77,6 +85,7 @@ app.use((server) => {
   api.use("/projects", projectRoutes);
   api.use("/applications", applicationRoutes);
   api.use("/assistant", assistantRoutes);
+  api.use("/jobs", jobRoutes);
   api.use("/preferences", preferenceRoutes);
   api.use("/cvs", savedCvRoutes);
   api.use("/admin", requireAccount(true), adminRoutes);
@@ -84,4 +93,6 @@ app.use((server) => {
 });
 
 await app.start();
-console.log("assma is running with Yappio.");
+// Every process also works the model queue once the database is connected.
+modelJobs.startWorker();
+console.log(`assma is running with Yappio (model worker ${modelJobs.worker}).`);

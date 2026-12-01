@@ -218,7 +218,7 @@ function applicationLines(application: Application, project: Project | null): st
 
 /** Reads what the open page is about; everything is scoped to the signed-in person. */
 export async function buildContext(
-  account: Account,
+  account: Pick<Account, "id">,
   request: AssistantRequest,
 ): Promise<AssistantContext> {
   const { view, context } = request;

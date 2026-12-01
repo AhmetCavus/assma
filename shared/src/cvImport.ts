@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { identifier } from "./account.js";
 import {
   EXPERIENCE_LIMITS,
   profileInputSchema,
@@ -78,6 +79,8 @@ export const cvImportJobSchema = z.object({
   parts: z.number().int().min(1),
   startedAt: z.string().datetime(),
   suggestions: cvSuggestionsSchema.nullable(),
+  /** The CV text that was read, kept for the review until it is applied or dismissed. */
+  text: z.string().nullable().default(null),
   error: z.string().nullable(),
 });
 export type CvImportJob = z.infer<typeof cvImportJobSchema>;
@@ -92,6 +95,8 @@ export const cvImportApplySchema = z.object({
   /** Only fields that are still empty in the saved profile are filled. */
   profile: profileInputSchema.nullable().default(null),
   references: z.array(referenceInputSchema).max(EXPERIENCE_LIMITS.references).default([]),
+  /** The import job reviewed here; it is forgotten once the selection is saved. */
+  jobId: identifier.nullable().default(null),
 });
 export type CvImportApply = z.input<typeof cvImportApplySchema>;
 
