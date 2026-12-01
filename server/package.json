@@ -17,7 +17,7 @@
     "express": "^5.3.0",
     "mongoose": "^8.19.3",
     "openai": "7.62.0",
-    "yappio": "2.1.0-rc.1",
+    "yappio": "2.1.0",
     "zod": "^3.24.2"
   },
   "devDependencies": {
