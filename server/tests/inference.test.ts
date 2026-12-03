@@ -859,6 +859,10 @@ test("configuration selects the provider, and OLLAMA_* alone still means Ollama"
     { provider: "openai", model: "gpt-x", apiKey: "k", maxOutputTokens: 4000 },
   );
 
+  assert.deepEqual(inferenceSettings({ LLM_PROVIDER: "agent" }), {
+    settings: { provider: "agent" },
+    problems: [],
+  });
   const problems = (env: NodeJS.ProcessEnv) => inferenceSettings(env).problems.join("; ");
   assert.match(problems({ LLM_PROVIDER: "gemini" }), /LLM_PROVIDER must be one of/);
   assert.match(

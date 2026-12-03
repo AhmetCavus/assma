@@ -1,12 +1,16 @@
+import { createAgentProvider } from "./agent.js";
 import { ClaudeProvider } from "./claude.js";
 import { createLocalProvider } from "./local.js";
 import { OpenAIChatProvider } from "./openaiChat.js";
 import type { InferenceProvider } from "./provider.js";
 
-export const LLM_PROVIDERS = ["openai", "local", "claude"] as const;
+export const LLM_PROVIDERS = ["openai", "local", "claude", "agent"] as const;
+/** The connection in Yappai Host that reads CVs and listings with LLM_PROVIDER=agent. */
+export const READER_AGENT = "reader";
 export const LOCAL_PROTOCOLS = ["ollama", "openai-compatible"] as const;
 
 export type InferenceSettings =
+  | { provider: "agent" }
   | { provider: "openai"; model: string; apiKey: string; maxOutputTokens?: number }
   | { provider: "claude"; model: string; apiKey: string; maxOutputTokens: number }
   | {
@@ -64,6 +68,11 @@ export function inferenceSettings(env: NodeJS.ProcessEnv): {
   if (!(LLM_PROVIDERS as readonly string[]).includes(provider)) {
     problems.push(`LLM_PROVIDER must be one of ${LLM_PROVIDERS.join(", ")}`);
     return { settings: null, problems };
+  }
+
+  if (provider === "agent") {
+    // Model, address and limits are the agent's own, set in Yappai Host.
+    return { settings: { provider }, problems };
   }
 
   if (provider === "openai" || provider === "claude") {
@@ -144,6 +153,8 @@ export function createInferenceProvider(
   overrides: { fetch?: typeof fetch; maxRetries?: number } = {},
 ): InferenceProvider {
   switch (settings.provider) {
+    case "agent":
+      return createAgentProvider(READER_AGENT);
     case "openai":
       return new OpenAIChatProvider({
         label: "OpenAI",
@@ -168,6 +179,8 @@ export function createInferenceProvider(
 /** Where the model runs, for the startup log: no keys. */
 export function describeSettings(settings: InferenceSettings): string {
   switch (settings.provider) {
+    case "agent":
+      return `agent "${READER_AGENT}" in Yappai Host`;
     case "openai":
       return `openai (${settings.model})`;
     case "claude":

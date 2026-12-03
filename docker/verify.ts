@@ -87,7 +87,11 @@ assert.ok(apiEnvironment.LLM_BASE_URL!.includes("LLM_BASE_URL_DOCKER"));
 for (const name of ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "LLM_API_KEY"]) {
   assert.ok(!(name in apiEnvironment), `${name} must come from .env, not Compose`);
 }
-assert.deepEqual(compose.services.api.env_file, ["../.env"]);
+assert.deepEqual(compose.services.api.env_file, [
+  "../.env",
+  // The agents connected in Yappai Host.
+  { path: "../../.app-agents/assma/.env", required: false },
+]);
 const example = await readFile(".env.example", "utf8");
 // The example selects a provider the API accepts: the legacy Ollama default, unchanged.
 {
