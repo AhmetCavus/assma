@@ -66,6 +66,9 @@ services:
     init: true
     env_file:
       - ../.env
+      # The agents this app is connected to in Yappai Host, for yappio-ai.
+      - path: ../../.app-agents/assma/.env
+        required: false
     environment:
       NODE_ENV: production
       PORT: "4100"

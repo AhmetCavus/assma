@@ -15,12 +15,12 @@ import {
   fenced,
   targetsFor,
 } from "../src/assistant/assistant.prompt.js";
+import { useAssistantProvider } from "../src/assistant/assistant.agent.js";
 import { normaliseAnswer, partialReply, respond } from "../src/assistant/assistant.service.js";
 import {
   guardRunaway,
   ModelError,
   RUNAWAY_WHITESPACE,
-  useInferenceProvider,
   type InferenceProvider,
   type StructuredRequest,
 } from "../src/platform/inference/provider.js";
@@ -255,7 +255,7 @@ test("answer: a revised email is cleaned, and contacts the person never wrote ar
 
 test("respond: the reply is shown while it streams, then the answer is checked", async () => {
   const seen: StructuredRequest[] = [];
-  useInferenceProvider(
+  useAssistantProvider(
     fakeProvider(
       JSON.stringify({
         reply: "Ich habe die Nachricht gekürzt.",
@@ -283,7 +283,7 @@ test("respond: the reply is shown while it streams, then the answer is checked",
 });
 
 test("respond: a model stuck after its answer still yields it; broken JSON and cancel fail", async () => {
-  useInferenceProvider({
+  useAssistantProvider({
     modelId: "stuck",
     modelAvailable: async () => true,
     async *streamStructured(_request, signal) {
@@ -303,17 +303,29 @@ test("respond: a model stuck after its answer still yields it; broken JSON and c
     action: { kind: "none" },
   });
 
-  useInferenceProvider(fakeProvider('{"reply": "x", "action"'));
+  useAssistantProvider(fakeProvider('{"reply": "x", "action"'));
   await assert.rejects(
     respond(request, CONTEXT, new AbortController().signal, nothing),
     /unreadable/,
   );
-  useInferenceProvider(fakeProvider(JSON.stringify({ reply: "y".repeat(300), action: "none" })));
+  useAssistantProvider(fakeProvider(JSON.stringify({ reply: "y".repeat(300), action: "none" })));
   const controller = new AbortController();
   controller.abort("cancelled");
   await assert.rejects(
     respond(request, CONTEXT, controller.signal, nothing),
     (error) => error === "cancelled",
+  );
+});
+
+test("respond: without a connected agent, the assistant reports that no model is available", async () => {
+  useAssistantProvider();
+  await assert.rejects(
+    respond(requestOf(), CONTEXT, new AbortController().signal, nothing),
+    (error) =>
+      error instanceof ModelError &&
+      error.code === "unreachable" &&
+      error.message.startsWith("model_unavailable") &&
+      error.hint.includes("Yappai Host"),
   );
 });
 

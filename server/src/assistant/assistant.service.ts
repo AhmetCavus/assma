@@ -13,9 +13,10 @@ import {
   type NavigationTarget,
 } from "@assma/shared";
 import type { Account } from "../platform/account.js";
-import { inference, ModelError } from "../platform/inference/provider.js";
+import { ModelError } from "../platform/inference/provider.js";
 import { MINUTE, modelJobs, type JobProgress, type JobView } from "../platform/modelJobs.js";
 import { RateLimiter } from "../platform/rateLimit.js";
+import { assistantProvider } from "./assistant.agent.js";
 import { buildContext, type AssistantContext } from "./assistant.context.js";
 import { answerSchema, assistantMessages, targetsFor } from "./assistant.prompt.js";
 
@@ -120,7 +121,7 @@ export async function respond(
   let output = "";
   let shown = "";
   try {
-    for await (const delta of inference().streamStructured(
+    for await (const delta of assistantProvider().streamStructured(
       {
         messages: assistantMessages(request, context, targets),
         schema: answerSchema(request.services, targets),
