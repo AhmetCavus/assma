@@ -33,6 +33,7 @@ export const ASSISTANT_PAGES = [
   "experience",
   "import",
   "progress",
+  "cvs",
 ] as const;
 export type AssistantPage = (typeof ASSISTANT_PAGES)[number];
 
@@ -63,6 +64,7 @@ export const NAVIGATION_TARGETS = [
   "project_cv",
   "project_apply",
   "progress",
+  "cvs",
 ] as const;
 export type NavigationTarget = (typeof NAVIGATION_TARGETS)[number];
 
@@ -281,6 +283,10 @@ const INTENT_RULES: [RegExp, LocalIntent][] = [
     { kind: "navigate", target: "experience" },
   ],
   [/^(cv importieren|cv import|import (my )?cv)$/, { kind: "navigate", target: "import" }],
+  [
+    /^(öffne |zeig |zu |geh zu |go to |open |show )?(den |die |meine |my )?(cvs?|lebensläufe?|lebenslauf|resumes?)$/,
+    { kind: "navigate", target: "cvs" },
+  ],
   [
     /^(öffne |zeig |zum |geh zum |go to |open |show )?(den |meinen |my )?(fortschritt|progress|statistik|statistics)$/,
     { kind: "navigate", target: "progress" },

@@ -17,49 +17,72 @@ import {
   referenceLabel,
   relevantTo,
   roleRows,
+  TRANSLATION_LIMITS,
   skillRows,
   totalYears,
   yearsSetFor,
   evidence,
   toApiError,
+  SAVED_CV_LIMITS,
   type EvidenceSuggestion,
   type Experience,
   type Project,
+  type SavedCv,
 } from "@assma/shared";
 import {
   cvDocument,
   cvFileName,
   cvMarkdown,
   cvPdf,
+  documentTexts,
   download,
   frameColor,
   framedPhoto,
+  translateDocument,
   type CvDocument,
 } from "../lib/cvDocument";
 import { Markdown } from "../components/Markdown";
 import { EvidencePanel } from "../components/Assessment";
 import { SavedCvs } from "../components/SavedCvs";
 import { candidateFrom } from "../lib/assessment";
-import { EMPTY_DRAFT, initialDraft, type Draft } from "../lib/cvDraft";
+import {
+  draftOf,
+  EMPTY_DRAFT,
+  generalDraft,
+  initialDraft,
+  NO_TARGET,
+  type Draft,
+} from "../lib/cvDraft";
+import { useTranslations } from "../lib/translations";
 import type { Preferences } from "../lib/preferences";
 import { useAssistantPage } from "../lib/assistant";
 import { projectsChanged } from "../lib/projects";
 import { linkHandler, navigate } from "../lib/router";
 import type { Session } from "../lib/session";
 
-export function ProjectCvPage({
-  id,
+/**
+ * What the editor works on: the tailored CV of a project, or one of the person's prepared CVs
+ * (id null for a new one), which any project can load.
+ */
+export type CvEditorTarget = { kind: "project"; id: string } | { kind: "saved"; id: string | null };
+
+export function CvEditorPage({
+  target,
   session,
   preferences,
 }: {
-  id: string;
+  target: CvEditorTarget;
   session: Session;
   preferences: Preferences;
 }) {
   const { copy, locale } = preferences;
   const text = copy.cv;
   const { api, signOut } = session;
+  const id = target.id;
   const [project, setProject] = useState<Project | null>(null);
+  const [savedCv, setSavedCv] = useState<SavedCv | null>(null);
+  const [name, setName] = useState("");
+  const [nameProblem, setNameProblem] = useState("");
   const [experience, setExperience] = useState<Experience | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [saved, setSaved] = useState<Draft | null>(null);
@@ -74,27 +97,62 @@ export function ProjectCvPage({
       signOut(copy.common.sessionExpired);
       return;
     }
-    setError(apiError.code === "not_found" ? copy.fit.notFound : copy.common.error);
+    setError(
+      apiError.code === "not_found"
+        ? target.kind === "project"
+          ? copy.fit.notFound
+          : text.library.notFound
+        : apiError.code === "too_many_attempts"
+          ? text.translation.rateLimited
+          : copy.common.error,
+    );
   }
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.project(id), api.experience()])
-      .then(([loadedProject, loadedExperience]) => {
-        if (!active) {
-          return;
-        }
-        const first = initialDraft(loadedProject, loadedExperience);
-        setProject(loadedProject);
-        setExperience(loadedExperience);
-        setDraft(first);
-        setSaved(loadedProject.cv ? first : null);
-      })
-      .catch((failure: unknown) => active && fail(failure));
+    if (target.kind === "project") {
+      Promise.all([api.project(target.id), api.experience()])
+        .then(([loadedProject, loadedExperience]) => {
+          if (!active) {
+            return;
+          }
+          const first = initialDraft(loadedProject, loadedExperience);
+          setProject(loadedProject);
+          setExperience(loadedExperience);
+          setDraft(first);
+          setSaved(loadedProject.cv ? first : null);
+        })
+        .catch((failure: unknown) => active && fail(failure));
+    } else {
+      const savedId = target.id;
+      Promise.all([api.experience(), savedId ? api.savedCvs() : Promise.resolve([])])
+        .then(([loadedExperience, list]) => {
+          if (!active) {
+            return;
+          }
+          const entry = savedId ? list.find((item) => item.id === savedId) : undefined;
+          if (savedId && !entry) {
+            setError(text.library.notFound);
+            return;
+          }
+          const first = entry
+            ? draftOf(entry.cv, loadedExperience)
+            : generalDraft(loadedExperience);
+          setExperience(loadedExperience);
+          setSavedCv(entry ?? null);
+          setName(entry?.name ?? "");
+          setDraft(first);
+          setSaved(entry ? first : null);
+        })
+        .catch((failure: unknown) => active && fail(failure));
+    }
     return () => {
       active = false;
     };
-  }, [api, id]);
+  }, [api, target.kind, id]);
+
+  const cvLanguage: CvLanguage = draft.language ?? locale;
+  const translations = useTranslations(api, cvLanguage, draft.translate, fail);
 
   const rows = useMemo(() => (experience ? skillRows(experience.references) : []), [experience]);
   const detectedRoles = useMemo(
@@ -105,24 +163,22 @@ export function ProjectCvPage({
 
   // The assistant rewrites the summary in the draft; saving stays the person's step.
   useAssistantPage({
-    context:
-      project && experience ? { summary: draft.summary, cvLanguage: draft.language ?? locale } : {},
-    services:
-      project && experience
-        ? {
-            revise_summary: (summary: string) => {
-              if (summary === draft.summary.trim()) {
-                return false;
-              }
-              setDraft((current) => ({ ...current, summary }));
-              setStatus("");
-              return true;
-            },
-          }
-        : {},
+    context: experience ? { summary: draft.summary, cvLanguage: draft.language ?? locale } : {},
+    services: experience
+      ? {
+          revise_summary: (summary: string) => {
+            if (summary === draft.summary.trim()) {
+              return false;
+            }
+            setDraft((current) => ({ ...current, summary }));
+            setStatus("");
+            return true;
+          },
+        }
+      : {},
   });
 
-  if (!project || !experience) {
+  if (!experience || (target.kind === "project" && !project)) {
     return (
       <div className="page wide">
         {error ? (
@@ -144,11 +200,12 @@ export function ProjectCvPage({
     ...selected,
     ...references.filter((reference) => !draft.referenceIds.includes(reference.id)),
   ];
-  const recommended = defaultSkills(rows, project);
+  // A prepared CV is fitted to nothing in particular: the most practised skills come first.
+  const need = project ?? NO_TARGET;
+  const recommended = defaultSkills(rows, need);
   const skills = draft.skills ?? recommended;
   const photo = experience.images.find((image) => image.id === draft.imageId)?.dataUrl ?? null;
-  const cvLanguage: CvLanguage = draft.language ?? locale;
-  const document = cvDocument({
+  const original = cvDocument({
     profile: experience.profile,
     summary: draft.summary,
     references: selected,
@@ -160,11 +217,14 @@ export function ProjectCvPage({
     language: cvLanguage,
     design: draft.design,
   });
+  const sourceTexts = documentTexts(original);
+  const document = draft.translate ? translateDocument(original, translations.map) : original;
+  const untranslated = sourceTexts.filter((source) => !translations.map[source]);
   const setDesign = (change: Partial<CvDesign>) =>
     setDraft((current) => ({ ...current, design: { ...current.design, ...change } }));
 
   // Evidence follows every change to the draft; nothing runs the model.
-  const liveEvidence = project.assessment
+  const liveEvidence = project?.assessment
     ? evidence(project.assessment, candidateFrom(experience), {
         summary: draft.summary,
         referenceIds: draft.referenceIds,
@@ -203,8 +263,13 @@ export function ProjectCvPage({
     field?.focus();
   };
 
-  const dirty = JSON.stringify(saved) !== JSON.stringify(draft);
-  const fileName = cvFileName(document, project.company || project.title);
+  const dirty =
+    JSON.stringify(saved) !== JSON.stringify(draft) ||
+    (target.kind === "saved" && name.trim() !== (savedCv?.name ?? ""));
+  const fileName = cvFileName(
+    document,
+    project ? project.company || project.title : name.trim() || text.library.untitled,
+  );
 
   const toggleReference = (referenceId: string) =>
     setDraft((current) => ({
@@ -317,16 +382,41 @@ export function ProjectCvPage({
 
   async function save(): Promise<boolean> {
     setError("");
+    if (target.kind === "saved" && !name.trim()) {
+      setNameProblem(text.library.nameRequired);
+      window.document.getElementById("cv-name")?.focus();
+      return false;
+    }
     setBusy(true);
     try {
-      const updated = await api.saveCv(id, draft);
-      setProject(updated);
+      if (target.kind === "project") {
+        const updated = await api.saveCv(target.id, draft);
+        setProject(updated);
+        setStatus(text.saved);
+        projectsChanged();
+      } else {
+        const input = { name: name.trim(), cv: draft };
+        const stored = savedCv
+          ? await api.updateSavedCv(savedCv.id, input)
+          : await api.createSavedCv(input);
+        setSavedCv(stored);
+        setName(stored.name);
+        setStatus(text.savedStored(stored.name));
+        if (!savedCv) {
+          navigate(`/cv/${stored.id}`, { replace: true });
+        }
+      }
       setSaved(draft);
-      setStatus(text.saved);
-      projectsChanged();
       return true;
     } catch (failure) {
-      fail(failure);
+      const code = toApiError(failure).code;
+      if (code === "name_taken") {
+        setNameProblem(text.savedNameTaken);
+      } else if (code === "saved_cv_limit") {
+        setError(text.savedLimit(SAVED_CV_LIMITS.perAccount));
+      } else {
+        fail(failure);
+      }
       return false;
     } finally {
       setBusy(false);
@@ -335,8 +425,8 @@ export function ProjectCvPage({
 
   /** The apply page uses the saved draft, so unsaved changes are saved first. */
   async function apply() {
-    if (!dirty || (await save())) {
-      navigate(`/projects/${id}/apply`);
+    if (target.kind === "project" && (!dirty || (await save()))) {
+      navigate(`/projects/${target.id}/apply`);
     }
   }
 
@@ -359,17 +449,28 @@ export function ProjectCvPage({
 
   const years = (value: number) => formatYears(value, locale, text.yearsUnit);
 
+  const backPath = project ? `/projects/${project.id}` : "/cv";
+  const translating =
+    translations.job !== null &&
+    (translations.job.state === "queued" || translations.job.state === "reading");
+  const languageName = text.languageNames[cvLanguage];
+
   return (
     <div className="page wide cv-page">
-      <a
-        className="link back-link"
-        href={`/projects/${id}`}
-        onClick={linkHandler(`/projects/${id}`)}
-      >
-        ← {text.back}
+      <a className="link back-link" href={backPath} onClick={linkHandler(backPath)}>
+        ← {project ? text.back : text.library.back}
       </a>
-      <h1>{text.title}</h1>
-      <p className="lead">{[project.title, project.company].filter(Boolean).join(" · ")}</p>
+      {project ? (
+        <>
+          <h1>{text.title}</h1>
+          <p className="lead">{[project.title, project.company].filter(Boolean).join(" · ")}</p>
+        </>
+      ) : (
+        <>
+          <h1>{savedCv ? savedCv.name : text.library.newTitle}</h1>
+          <p className="lead">{text.library.editorLead}</p>
+        </>
+      )}
       <p className="status" aria-live="polite">
         {dirty ? <span className="muted">{text.unsaved}</span> : status}
       </p>
@@ -383,17 +484,49 @@ export function ProjectCvPage({
         <section className="card" aria-labelledby="cv-content-title">
           <h2 id="cv-content-title">{text.contentTitle}</h2>
 
-          <SavedCvs
-            api={api}
-            experience={experience}
-            draft={draft}
-            text={text}
-            onLoad={(loaded) => {
-              setDraft(loaded);
-              setStatus("");
-            }}
-            onError={fail}
-          />
+          {project ? (
+            <>
+              <SavedCvs
+                api={api}
+                experience={experience}
+                draft={draft}
+                text={text}
+                onLoad={(loaded) => {
+                  setDraft(loaded);
+                  setStatus("");
+                }}
+                onError={fail}
+              />
+              <p className="small">
+                <a className="link" href="/cv" onClick={linkHandler("/cv")}>
+                  {text.library.manage}
+                </a>
+              </p>
+            </>
+          ) : (
+            <div className="form compact">
+              <label>
+                {text.library.nameLabel}
+                <input
+                  id="cv-name"
+                  value={name}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    setNameProblem("");
+                  }}
+                  placeholder={text.savedNamePlaceholder}
+                  maxLength={SAVED_CV_LIMITS.name}
+                  aria-invalid={nameProblem ? true : undefined}
+                  aria-describedby={nameProblem ? "cv-name-error" : undefined}
+                />
+                {nameProblem && (
+                  <span id="cv-name-error" className="field-error" role="alert">
+                    {nameProblem}
+                  </span>
+                )}
+              </label>
+            </div>
+          )}
 
           <h3 className="section-title">{text.designTitle}</h3>
           <div className="design-grid">
@@ -416,6 +549,60 @@ export function ProjectCvPage({
                 ))}
               </select>
             </label>
+            <div className="cv-translate">
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={draft.translate}
+                  onChange={(event) =>
+                    setDraft((current) => ({ ...current, translate: event.target.checked }))
+                  }
+                />
+                <span>{text.translation.toggle(languageName)}</span>
+              </label>
+              <p className="muted small">{text.translation.hint}</p>
+              {draft.translate && translations.loaded && (
+                <div className="cv-translate-status" aria-live="polite">
+                  {translating && translations.job ? (
+                    <>
+                      <span>
+                        {translations.job.state === "queued" && translations.job.position > 0
+                          ? copy.jobs.queued(translations.job.position)
+                          : text.translation.running(translations.job.done, translations.job.total)}
+                      </span>
+                      <button
+                        type="button"
+                        className="pill"
+                        onClick={() => void translations.cancel()}
+                      >
+                        {copy.jobs.cancel}
+                      </button>
+                      <span className="muted small">{copy.jobs.leaveHint}</span>
+                    </>
+                  ) : untranslated.length > 0 ? (
+                    <>
+                      <span>
+                        {text.translation.missing(untranslated.length, sourceTexts.length)}
+                      </span>
+                      <button
+                        type="button"
+                        className="pill tertiary"
+                        onClick={() => void translations.start(untranslated)}
+                      >
+                        {text.translation.start(languageName)}
+                      </button>
+                    </>
+                  ) : sourceTexts.length > 0 ? (
+                    <span>{text.translation.complete}</span>
+                  ) : null}
+                  {translations.failure && !translating && (
+                    <p className="field-error" role="alert">
+                      {text.translation.failed} {copy.jobs.reasons[translations.failure] ?? ""}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
             <fieldset className="choice-row">
               <legend>{text.themeLabel}</legend>
               {CV_THEME_IDS.map((theme) => (
@@ -553,7 +740,7 @@ export function ProjectCvPage({
                 <button
                   type="button"
                   className="link"
-                  onClick={() => setSkills(defaultSkills(rows, project, FIT_LIMITS.cvSkills))}
+                  onClick={() => setSkills(defaultSkills(rows, need, FIT_LIMITS.cvSkills))}
                   disabled={skills.length === Math.min(rows.length, FIT_LIMITS.cvSkills)}
                 >
                   {text.selectAll}
@@ -592,7 +779,7 @@ export function ProjectCvPage({
                       <YearRow
                         key={row.name}
                         name={row.name}
-                        relevant={relevantTo(row.name, project)}
+                        relevant={relevantTo(row.name, need)}
                         chosen={skills.includes(row.name)}
                         canChoose={!skillLimitReached}
                         value={set ?? row.years}
@@ -691,7 +878,11 @@ export function ProjectCvPage({
                   aria-label={text.roleAddLabel}
                 />
               </label>
-              <button type="submit" className="pill tertiary" disabled={!newRole.trim() || roleLimitReached}>
+              <button
+                type="submit"
+                className="pill tertiary"
+                disabled={!newRole.trim() || roleLimitReached}
+              >
                 {text.roleAdd}
               </button>
             </form>
@@ -759,6 +950,36 @@ export function ProjectCvPage({
               </ul>
             )}
           </CvSection>
+          {draft.translate && translations.loaded && (
+            <CvSection
+              id="translations"
+              title={text.translation.title(languageName)}
+              meta={text.skillsChosen(sourceTexts.length - untranslated.length, sourceTexts.length)}
+            >
+              <p className="muted small">{text.translation.editHint}</p>
+              {sourceTexts.length === untranslated.length ? (
+                <p className="muted">{text.translation.none}</p>
+              ) : (
+                <ul className="translation-list">
+                  {sourceTexts.map((source) => {
+                    const entry = translations.entries.get(source);
+                    return entry ? (
+                      <TranslationRow
+                        key={source}
+                        source={source}
+                        value={entry.text}
+                        edited={entry.edited}
+                        text={text.translation}
+                        onSave={(value) => translations.edit(source, value)}
+                        onReset={() => translations.reset(source)}
+                        disabled={translating}
+                      />
+                    ) : null;
+                  })}
+                </ul>
+              )}
+            </CvSection>
+          )}
           <div className="form-actions">
             <button
               type="button"
@@ -766,48 +987,135 @@ export function ProjectCvPage({
               onClick={() => void save()}
               disabled={busy || !dirty}
             >
-              {busy ? copy.common.working : text.save}
+              {busy ? copy.common.working : project ? text.save : text.library.save}
             </button>
-            <button
-              type="button"
-              className="pill secondary"
-              onClick={() =>
-                download(
-                  `${fileName}.md`,
-                  new Blob([cvMarkdown(document)], { type: "text/markdown;charset=utf-8" }),
-                )
-              }
-            >
-              <DownloadIcon />
-              {text.markdown}
-            </button>
-            <button
-              type="button"
-              className="pill secondary"
-              onClick={() => void exportPdf()}
-              disabled={exporting}
-            >
-              <DownloadIcon />
-              {exporting ? copy.common.working : text.pdf}
-            </button>
-            <button type="button" className="pill secondary" onClick={() => void apply()} disabled={busy}>
-              {text.applyWithCv}
-            </button>
+            {project && (
+              <button
+                type="button"
+                className="pill secondary"
+                onClick={() => void apply()}
+                disabled={busy}
+              >
+                {text.applyWithCv}
+              </button>
+            )}
           </div>
         </section>
         <section className="card" aria-labelledby="preview-title">
-          <h2 id="preview-title">{text.previewTitle}</h2>
+          <div className="preview-head">
+            <h2 id="preview-title">{text.previewTitle}</h2>
+            <div className="preview-actions" role="group" aria-label={text.exportLabel}>
+              <button
+                type="button"
+                className="pill secondary"
+                onClick={() =>
+                  download(
+                    `${fileName}.md`,
+                    new Blob([cvMarkdown(document)], { type: "text/markdown;charset=utf-8" }),
+                  )
+                }
+              >
+                <DownloadIcon />
+                {text.markdown}
+              </button>
+              <button
+                type="button"
+                className="pill secondary"
+                onClick={() => void exportPdf()}
+                disabled={exporting}
+              >
+                <DownloadIcon />
+                {exporting ? copy.common.working : text.pdf}
+              </button>
+            </div>
+          </div>
+          {draft.translate && untranslated.length > 0 && translations.loaded && (
+            <p className="muted small">{text.translation.partial}</p>
+          )}
           <CvPreview cv={document} />
         </section>
       </div>
-      <EvidencePanel
-        evidence={liveEvidence}
-        experience={experience}
-        copy={copy.assessment}
-        onApply={applySuggestion}
-        onWrite={writeInSummary}
-      />
+      {project && (
+        <EvidencePanel
+          evidence={liveEvidence}
+          experience={experience}
+          copy={copy.assessment}
+          onApply={applySuggestion}
+          onWrite={writeInSummary}
+        />
+      )}
     </div>
+  );
+}
+
+/**
+ * One translated text: the original for reference and the translation to correct. An edit
+ * is kept when the CV is translated again; "translate again" forgets it.
+ */
+function TranslationRow({
+  source,
+  value,
+  edited,
+  text,
+  onSave,
+  onReset,
+  disabled,
+}: {
+  source: string;
+  value: string;
+  edited: boolean;
+  text: Preferences["copy"]["cv"]["translation"];
+  onSave: (value: string) => Promise<void>;
+  onReset: () => Promise<void>;
+  disabled: boolean;
+}) {
+  const [current, setCurrent] = useState(value);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setCurrent(value), [value]);
+  const changed = current.trim() !== value.trim() && current.trim().length > 0;
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await action();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <li className="translation-row">
+      <p className="translation-source muted small">{source}</p>
+      <label>
+        <span className="visually-hidden">{text.fieldLabel}</span>
+        <textarea
+          value={current}
+          rows={Math.min(8, Math.max(1, Math.ceil(value.length / 70)))}
+          onChange={(event) => setCurrent(event.target.value)}
+          maxLength={TRANSLATION_LIMITS.text}
+          disabled={disabled || busy}
+        />
+      </label>
+      <span className="translation-actions">
+        {edited && <span className="badge">{text.edited}</span>}
+        {changed && (
+          <button
+            type="button"
+            className="pill tertiary"
+            onClick={() => void run(() => onSave(current.trim()))}
+            disabled={disabled || busy}
+          >
+            {text.saveEdit}
+          </button>
+        )}
+        <button
+          type="button"
+          className="link"
+          onClick={() => void run(onReset)}
+          disabled={disabled || busy}
+        >
+          {text.again}
+        </button>
+      </span>
+    </li>
   );
 }
 

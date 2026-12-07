@@ -94,6 +94,12 @@ function History({ preferences, onClose }: { preferences: Preferences; onClose: 
   );
 }
 
+/** The target language of a translation job, in the interface language. */
+function languageName(job: JobSummary, preferences: Preferences): string {
+  const names = preferences.copy.cv.languageNames as Record<string, string>;
+  return names[job.subject ?? ""] ?? job.subject ?? "";
+}
+
 /** What a finished background job tells the person. */
 function noticeOf(job: JobSummary, preferences: Preferences): string {
   const text = preferences.copy.jobs;
@@ -104,14 +110,18 @@ function noticeOf(job: JobSummary, preferences: Preferences): string {
       ? text.done.cv(job.found)
       : job.kind === "listing"
         ? text.done.listing(title)
-        : text.done.fit(title);
+        : job.kind === "translation"
+          ? text.done.translation(languageName(job, preferences), job.found)
+          : text.done.fit(title);
   }
   const failed =
     job.kind === "cv"
       ? text.failed.cv
       : job.kind === "listing"
         ? text.failed.listing(title)
-        : text.failed.fit(title);
+        : job.kind === "translation"
+          ? text.failed.translation(languageName(job, preferences))
+          : text.failed.fit(title);
   return reason ? `${failed} ${reason}` : failed;
 }
 

@@ -22,6 +22,9 @@ import {
   type LanguageLevel,
   type PhotoShape,
   type Rgb,
+  translated,
+  translationKey,
+  type TranslationMap,
 } from "@assma/shared";
 
 /** One tailored CV, as the preview, the Markdown and the PDF all render it. */
@@ -190,6 +193,64 @@ export function cvDocument(options: {
       page: text.page,
     },
   };
+}
+
+/**
+ * The texts of a CV a translation changes. Names, organisations, skills, periods and contact
+ * details stay as they are; headings, dates and units already follow the CV's language.
+ */
+export function documentTexts(cv: CvDocument): string[] {
+  const texts = [
+    cv.headline,
+    cv.summary,
+    ...cv.roles.map((role) => role.name),
+    ...cv.references.flatMap((reference) => [reference.role, reference.contribution]),
+    ...cv.education.flatMap((entry) => [entry.degree, entry.note]),
+    ...cv.languages.map((entry) => entry.name),
+    ...cv.certificates.map((certificate) => certificate.name),
+    ...cv.hobbies,
+  ];
+  return [...new Set(texts.map(translationKey).filter(Boolean))];
+}
+
+/** The CV with every text that has a translation replaced by it. */
+export function translateDocument(cv: CvDocument, map: TranslationMap): CvDocument {
+  if (Object.keys(map).length === 0) {
+    return cv;
+  }
+  const t = (text: string) => translated(map, text);
+  return {
+    ...cv,
+    headline: t(cv.headline),
+    summary: t(cv.summary),
+    roles: cv.roles.map((role) => ({ ...role, name: t(role.name) })),
+    references: cv.references.map((reference) => ({
+      ...reference,
+      role: t(reference.role),
+      contribution: t(reference.contribution),
+    })),
+    education: cv.education.map((entry) => ({
+      ...entry,
+      degree: t(entry.degree),
+      note: t(entry.note),
+    })),
+    languages: cv.languages.map((entry) => ({ ...entry, name: t(entry.name) })),
+    certificates: cv.certificates.map((certificate) => ({
+      ...certificate,
+      name: t(certificate.name),
+    })),
+    hobbies: cv.hobbies.map(t),
+  };
+}
+
+/** Only the translations of the given texts, to freeze with an application. */
+export function pickTranslations(map: TranslationMap, texts: readonly string[]): TranslationMap {
+  return Object.fromEntries(
+    texts.flatMap((text) => {
+      const value = map[translationKey(text)];
+      return value ? [[translationKey(text), value]] : [];
+    }),
+  );
 }
 
 /** A file name like "Mara-Linden_Aster-Care". */
@@ -412,7 +473,13 @@ const MARGIN = 40;
  * further pages independently; page numbers are added once the page count is known.
  */
 export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
-  const [{ PDFDocument, PDFName, PDFString, degrees, rgb }, fontkit, regularUrl, semiboldUrl, boldUrl] = await Promise.all([
+  const [
+    { PDFDocument, PDFName, PDFString, degrees, rgb },
+    fontkit,
+    regularUrl,
+    semiboldUrl,
+    boldUrl,
+  ] = await Promise.all([
     import("pdf-lib"),
     import("@pdf-lib/fontkit"),
     import("inter-font/ttf/Inter-Regular.ttf?url"),
@@ -674,7 +741,13 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
      */
     rich(
       blocks: MarkdownBlock[],
-      settings: { size?: number; color?: Rgb; gap?: number; indent?: number; leading?: number } = {},
+      settings: {
+        size?: number;
+        color?: Rgb;
+        gap?: number;
+        indent?: number;
+        leading?: number;
+      } = {},
     ) {
       const size = settings.size ?? 9.5;
       const lineHeight = size * (settings.leading ?? 1.42);

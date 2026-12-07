@@ -10,7 +10,10 @@ import {
   type CvChoice,
   type Experience,
   type Project,
+  translationKey,
+  type TranslationMap,
 } from "@assma/shared";
+import { ProjectLink } from "../components/ProjectLink";
 import { useAssistantPage } from "../lib/assistant";
 import { applicationsChanged, isoOf, localDateTime, pdfBlob } from "../lib/applications";
 import { cvFileName, cvPdf, download } from "../lib/cvDocument";
@@ -45,6 +48,7 @@ export function ProjectApplyPage({
   const { api, signOut } = session;
   const [project, setProject] = useState<Project | null>(null);
   const [experience, setExperience] = useState<Experience | null>(null);
+  const [translations, setTranslations] = useState<TranslationMap>({});
   const [channel, setChannel] = useState<ApplicationChannel>("email");
   const [email, setEmail] = useState<Email>({ to: "", subject: "", message: "" });
   const [sentAt, setSentAt] = useState(localDateTime);
@@ -78,18 +82,27 @@ export function ProjectApplyPage({
   useEffect(() => {
     let active = true;
     Promise.all([api.project(id), api.experience()])
-      .then(([loadedProject, loadedExperience]) => {
+      .then(async ([loadedProject, loadedExperience]) => {
         if (!active) {
           return;
         }
+        const draft = initialDraft(loadedProject, loadedExperience);
+        const choice = resolveDraft(loadedProject, loadedExperience, draft, locale);
+        // A translated CV goes out with the translations it shows.
+        const loadedTranslations: TranslationMap = draft.translate
+          ? Object.fromEntries(
+              (await api.translations(choice.language)).map((entry) => [
+                translationKey(entry.source),
+                entry.text,
+              ]),
+            )
+          : {};
+        if (!active) {
+          return;
+        }
+        setTranslations(loadedTranslations);
         setProject(loadedProject);
         setExperience(loadedExperience);
-        const choice = resolveDraft(
-          loadedProject,
-          loadedExperience,
-          initialDraft(loadedProject, loadedExperience),
-          locale,
-        );
         const confirmed = (loadedProject.fit?.findings ?? [])
           .filter((finding) => finding.status === "confirmed")
           .map((finding) => finding.requirement);
@@ -113,9 +126,9 @@ export function ProjectApplyPage({
   const choice: CvChoice | null = useMemo(
     () =>
       project && experience
-        ? resolveDraft(project, experience, initialDraft(project, experience), locale)
+        ? resolveDraft(project, experience, initialDraft(project, experience), locale, translations)
         : null,
-    [project, experience, locale],
+    [project, experience, locale, translations],
   );
 
   /** A new version from the assistant; the current text, with its manual edits, is kept. */
@@ -369,6 +382,7 @@ export function ProjectApplyPage({
       </a>
       <h1>{text.title}</h1>
       <p className="lead">{subtitle}</p>
+      <ProjectLink project={project} preferences={preferences} />
       <div className="chips" role="tablist" aria-label={text.channelLabel}>
         {(["email", "portal"] as const).map((option) => (
           <button

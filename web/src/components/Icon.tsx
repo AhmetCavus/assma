@@ -18,6 +18,12 @@ const PATHS = {
     </>
   ),
   chart: <path d="M5 20V12M12 20V5M19 20v-9" />,
+  file: (
+    <>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+      <path d="M14 3v5h5M9 13h6M9 17h4" />
+    </>
+  ),
   plus: <path d="M12 5v14M5 12h14" />,
   bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7Z" />,
   bell: (

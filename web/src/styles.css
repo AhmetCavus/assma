@@ -6251,3 +6251,137 @@ kbd {
   font-weight: 400;
   line-height: 1.5;
 }
+
+/* CV export next to the preview, translation and the CV library */
+.preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.preview-head h2 {
+  margin-bottom: 0;
+}
+
+.preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cv-translate {
+  display: grid;
+  gap: 4px;
+}
+
+.cv-translate .checkbox {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.cv-translate p {
+  margin: 0;
+}
+
+.cv-translate-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--raised);
+  font-size: 0.92rem;
+}
+
+.cv-translate-status .field-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.translation-list {
+  display: grid;
+  gap: 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.translation-row {
+  display: grid;
+  gap: 6px;
+}
+
+.translation-source {
+  margin: 0;
+  white-space: pre-line;
+  max-height: 7.5em;
+  overflow: auto;
+}
+
+.translation-row textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.translation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.cv-library-list {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.cv-library-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+}
+
+.cv-library-swatch {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+.cv-library-body {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.cv-library-body h2 {
+  margin: 0 0 2px;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: 1.1rem;
+}
+
+.cv-library-body p {
+  margin: 0;
+}
+
+.cv-library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.project-link {
+  margin-top: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.project-link a:not(.link) {
+  color: var(--accent);
+}

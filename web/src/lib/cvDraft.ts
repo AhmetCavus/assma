@@ -15,8 +15,15 @@ import {
   type Locale,
   type Project,
   type Snapshot,
+  type TranslationMap,
 } from "@assma/shared";
-import { cvDocument, type CvDocument } from "./cvDocument";
+import {
+  cvDocument,
+  documentTexts,
+  pickTranslations,
+  translateDocument,
+  type CvDocument,
+} from "./cvDocument";
 
 /** The tailored CV as the person edits it; shared by the CV page and the apply page. */
 export type Draft = {
@@ -31,8 +38,14 @@ export type Draft = {
   roles: CvRole[] | null;
   /** null: the interface language. */
   language: CvLanguage | null;
+  /** Show the content translated into the CV language. */
+  translate: boolean;
   design: CvDesign;
 };
+
+/** What a CV is fitted to: a project's stack and requirements, or nothing (a general CV). */
+export type CvTarget = { tech: string[]; required: string[]; preferred: string[] };
+export const NO_TARGET: CvTarget = { tech: [], required: [], preferred: [] };
 
 export const EMPTY_DRAFT: Draft = {
   summary: "",
@@ -42,6 +55,7 @@ export const EMPTY_DRAFT: Draft = {
   skillYears: {},
   roles: null,
   language: null,
+  translate: false,
   design: DEFAULT_CV_DESIGN,
 };
 
@@ -80,6 +94,7 @@ export function draftOf(cv: CvDraft, experience: Experience): Draft {
     skillYears: cv.skillYears,
     roles: cv.roles,
     language: cv.language,
+    translate: cv.translate,
     design: cv.design,
   };
 }
@@ -95,6 +110,7 @@ export function sameDraft(a: Draft, b: Draft): boolean {
       Object.entries(draft.skillYears).sort(([x], [y]) => x.localeCompare(y)),
       draft.roles,
       draft.language,
+      draft.translate,
       draft.design.theme,
       draft.design.layout,
       draft.design.photoShape,
@@ -102,10 +118,21 @@ export function sameDraft(a: Draft, b: Draft): boolean {
   return comparable(a) === comparable(b);
 }
 
+/** A CV without a project: the profile summary, the latest references, the first photo. */
+export function generalDraft(experience: Experience): Draft {
+  return {
+    ...EMPTY_DRAFT,
+    summary: experience.profile.summary,
+    referenceIds: experience.references
+      .map((reference) => reference.id)
+      .slice(0, FIT_LIMITS.cvReferences),
+    imageId: experience.images[0]?.id ?? null,
+  };
+}
+
 /** The saved draft, or a first one: profile summary, references the fit supports, first photo. */
 export function initialDraft(project: Project, experience: Experience): Draft {
   const known = new Set(experience.references.map((reference) => reference.id));
-  const photos = new Set(experience.images.map((image) => image.id));
   const firstPhoto = experience.images[0]?.id ?? null;
   if (project.cv) {
     return draftOf(project.cv, experience);
@@ -128,12 +155,32 @@ export function initialDraft(project: Project, experience: Experience): Draft {
     skillYears: {},
     roles: null,
     language: null,
+    translate: false,
     design: DEFAULT_CV_DESIGN,
   };
 }
 
-/** Every choice of a draft resolved, as it goes into a document and an application. */
+/**
+ * Every choice of a draft resolved, as it goes into a document and an application, with
+ * the translations the CV shows when it is translated.
+ */
 export function resolveDraft(
+  project: Project,
+  experience: Experience,
+  draft: Draft,
+  locale: Locale,
+  translations: TranslationMap = {},
+): CvChoice {
+  const choice = resolveChoice(project, experience, draft, locale);
+  return draft.translate
+    ? {
+        ...choice,
+        translations: pickTranslations(translations, documentTexts(documentOf(experience, choice))),
+      }
+    : choice;
+}
+
+function resolveChoice(
   project: Project,
   experience: Experience,
   draft: Draft,
@@ -149,13 +196,15 @@ export function resolveDraft(
     skillYears: draft.skillYears,
     roles: draft.roles,
     language: draft.language ?? locale,
+    translate: draft.translate,
     design: draft.design,
+    translations: {},
   };
 }
 
 export function documentOf(experience: Experience, choice: CvChoice): CvDocument {
   const byId = new Map(experience.references.map((reference) => [reference.id, reference]));
-  return cvDocument({
+  const document = cvDocument({
     profile: experience.profile,
     summary: choice.summary,
     references: choice.referenceIds.flatMap((id) => {
@@ -170,11 +219,12 @@ export function documentOf(experience: Experience, choice: CvChoice): CvDocument
     language: choice.language,
     design: choice.design,
   });
+  return translateDocument(document, choice.translations);
 }
 
 /** The CV exactly as it was frozen in an application. */
 export function documentOfSnapshot(snapshot: Snapshot): CvDocument {
-  return cvDocument({
+  const document = cvDocument({
     profile: snapshot.profile,
     summary: snapshot.cv.summary,
     references: snapshot.references,
@@ -186,4 +236,5 @@ export function documentOfSnapshot(snapshot: Snapshot): CvDocument {
     language: snapshot.cv.language,
     design: snapshot.cv.design,
   });
+  return translateDocument(document, snapshot.cv.translations);
 }

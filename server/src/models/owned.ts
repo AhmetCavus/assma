@@ -9,6 +9,7 @@ import ProfileImageModel from "./profileImage.model.js";
 import ProjectModel from "./project.model.js";
 import SavedCvModel from "./savedCv.model.js";
 import SkillFactsModel from "./skillFacts.model.js";
+import TranslationModel from "./translation.model.js";
 
 type OwnedCollection = { model: Model<{ ownerId: string }> };
 
@@ -28,6 +29,7 @@ export const OWNED_COLLECTIONS: readonly OwnedCollection[] = [
   ProjectModel,
   SavedCvModel,
   SkillFactsModel,
+  TranslationModel,
 ] as unknown as OwnedCollection[];
 
 /** Removes everything a person has in assma. Safe to run again. */

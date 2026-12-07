@@ -13,6 +13,9 @@ export const de: Copy = {
     sessionExpired: "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
     github: "GitHub",
     githubLabel: "assma auf GitHub",
+    projectLink: "Projektlink",
+    noProjectLink: "Kein Projektlink gespeichert",
+    addProjectLink: "Hinzufügen",
   },
   landing: {
     eyebrow: "Deine lokale KI für Projektakquise",
@@ -340,6 +343,7 @@ export const de: Copy = {
     dashboard: "Dashboard",
     projects: "Projekte",
     experience: "Erfahrung",
+    cvs: "CVs",
     progress: "Fortschritt",
   },
   dashboard: {
@@ -1113,6 +1117,54 @@ export const de: Copy = {
     saved: "Entwurf gespeichert.",
     markdown: "Markdown",
     pdf: "PDF",
+    exportLabel: "Export",
+    library: {
+      title: "Deine CVs",
+      lead: "Bereite hier spezialisierte CVs vor, zum Beispiel einen pro Schwerpunkt oder Sprache. In jedem Projekt wählst du einen unter „Gespeicherte CVs“ und passt ihn weiter an.",
+      create: "Neuer CV",
+      empty:
+        "Noch keine CVs. Lege deinen ersten an, zum Beispiel einen allgemeinen CV mit deiner ganzen Erfahrung.",
+      open: "Bearbeiten",
+      delete: "Löschen",
+      confirmDelete: (name: string) =>
+        `„${name}“ wirklich löschen? Projekte behalten die CVs, die sie schon gespeichert haben.`,
+      deleted: (name: string) => `„${name}“ gelöscht.`,
+      translated: "übersetzt",
+      updated: (date: string) => `Geändert am ${date}`,
+      references: (count: number) => (count === 1 ? "1 Referenz" : `${count} Referenzen`),
+      useHint:
+        "Um einen in einem Projekt zu nutzen, öffne den CV des Projekts und lade ihn unter „Gespeicherte CVs“.",
+      limit: (limit: number) => `Du kannst höchstens ${limit} CVs anlegen.`,
+      back: "Alle CVs",
+      newTitle: "Neuer CV",
+      editorLead: "Ein CV für beliebige Projekte. Projekte können ihn laden und weiter anpassen.",
+      nameLabel: "Name dieses CVs",
+      nameRequired: "Gib dem CV einen Namen, um ihn zu speichern.",
+      save: "CV speichern",
+      untitled: "CV",
+      manage: "Deine CVs verwalten →",
+      notFound: "Diesen CV gibt es nicht (mehr).",
+    },
+    translation: {
+      toggle: (language: string) => `Inhalt ins ${language}e übersetzen`,
+      hint: "Übersetzt Kurzprofil, Rollen, Projektbeschreibungen, Ausbildung und Hobbys. Skills, Namen und Firmen bleiben, wie sie sind. Jeder Text wird einmal übersetzt und in allen CVs wiederverwendet.",
+      start: (language: string) => `Ins ${language}e übersetzen`,
+      running: (done: number, total: number) =>
+        total > 0 ? `Übersetze … ${done} von ${total} Texten fertig` : "Übersetze …",
+      missing: (missing: number, total: number) =>
+        `${missing} von ${total} Texten sind noch nicht übersetzt; die Vorschau zeigt sie im Original.`,
+      complete: "Alles ist übersetzt.",
+      partial: "Einige Texte sind noch nicht übersetzt und erscheinen im Original.",
+      failed: "Die Übersetzung hat nicht geklappt.",
+      rateLimited: "Zu viele Übersetzungen in kurzer Zeit. Bitte versuche es später noch einmal.",
+      title: (language: string) => `Übersetzung (${language})`,
+      editHint: "Korrigiere eine Übersetzung hier; deine Fassung bleibt, wenn du erneut übersetzt.",
+      none: "Noch nichts übersetzt.",
+      fieldLabel: "Übersetzung",
+      edited: "bearbeitet",
+      saveEdit: "Speichern",
+      again: "Neu übersetzen",
+    },
     previewTitle: "Vorschau",
     profileHeading: "Profil",
     projectsHeading: "Projekterfahrung",
@@ -1292,13 +1344,14 @@ export const de: Copy = {
       new_project: "Füge die Ausschreibung ein; ich erkläre dir gern die Felder.",
       project: "Ich erkläre dir die Passung und prüfe sie auf Wunsch neu.",
       edit: "Hier änderst du die Fakten der Ausschreibung. Frag mich, wenn etwas unklar ist.",
-      cv: "Ich schreibe deinen Profiltext für dieses Projekt um, Schritt für Schritt.",
+      cv: "Ich schreibe deinen Profiltext um, Schritt für Schritt.",
       apply:
         "Ich überarbeite deine Nachricht, Schritt für Schritt. Mit den Pfeilen an der Nachricht gehst du zurück.",
       application: "Ich halte fest, was passiert ist, und sage dir, wann du nachfassen solltest.",
       experience: "Frag mich zu deinen Referenzen und deinem Profil.",
       import: "Ich erkläre dir den CV-Import.",
       progress: "Ich fasse dir den gewählten Zeitraum zusammen.",
+      cvs: "Bereite hier einen CV pro Schwerpunkt vor; jedes Projekt kann ihn laden.",
     },
     suggestions: {
       dashboard: ["Was steht an?", "Welches Projekt passt am besten?"],
@@ -1306,12 +1359,13 @@ export const de: Copy = {
       new_project: ["Was muss ich ausfüllen?"],
       project: ["Was fehlt mir?", "Passung neu prüfen", "Zum CV"],
       edit: ["Was bedeutet Pflicht und Wunsch?"],
-      cv: ["Profiltext kürzer", "Stärken für dieses Projekt betonen"],
+      cv: ["Profiltext kürzer", "Meine Stärken betonen"],
       apply: ["Kürzer", "Förmlicher", "Persönlicher", "Stärken deutlicher"],
       application: ["Wann soll ich nachfassen?", "Notiz: Rückruf vereinbart"],
       experience: ["Welche Referenz ist am stärksten?"],
       import: ["Wie funktioniert der Import?"],
       progress: ["Wie lief meine Akquise?", "Was war anders als im Zeitraum davor?"],
+      cvs: ["Welche CVs sollte ich vorbereiten?"],
     },
     targets: {
       dashboard: "das Dashboard",
@@ -1323,6 +1377,7 @@ export const de: Copy = {
       project_cv: "den CV",
       project_apply: "die Bewerbung",
       progress: "deinen Fortschritt",
+      cvs: "deine CVs",
     },
     opened: (target: string) => `Ich öffne ${target}.`,
     done: {
@@ -1359,11 +1414,14 @@ export const de: Copy = {
       listing:
         "Die Ausschreibung wird im Hintergrund gelesen. assma sagt dir hier Bescheid, sobald die Vorschläge bereitstehen.",
       fit: "Die Passung wird im Hintergrund bewertet. assma sagt dir hier Bescheid, sobald sie fertig ist.",
+      translation:
+        "Dein CV wird im Hintergrund übersetzt. assma sagt dir hier Bescheid, sobald es fertig ist.",
     },
     running: {
       cv: "assma liest deinen CV …",
       listing: "assma liest die Ausschreibung …",
       fit: "assma bewertet die Passung …",
+      translation: "assma übersetzt deinen CV …",
     },
     queued: (ahead: number) =>
       ahead === 1
@@ -1378,11 +1436,16 @@ export const de: Copy = {
           : `Dein CV ist gelesen: ${found} Referenzen gefunden.`,
       listing: (title: string) => `Die Vorschläge für „${title}“ sind bereit zur Durchsicht.`,
       fit: (title: string) => `Die Passung für „${title}“ ist fertig.`,
+      translation: (language: string, count: number) =>
+        count === 1
+          ? `Die Übersetzung ins ${language}e ist fertig: 1 Text übersetzt.`
+          : `Die Übersetzung ins ${language}e ist fertig: ${count} Texte übersetzt.`,
     },
     failed: {
       cv: "Dein CV konnte nicht gelesen werden.",
       listing: (title: string) => `Die Ausschreibung „${title}“ konnte nicht gelesen werden.`,
       fit: (title: string) => `Die Passung für „${title}“ konnte nicht bewertet werden.`,
+      translation: (language: string) => `Die Übersetzung ins ${language}e hat nicht geklappt.`,
     },
     reasons: {
       timeout: "Es hat zu lange gedauert und wurde abgebrochen.",
@@ -1390,7 +1453,7 @@ export const de: Copy = {
       interrupted: "Der Server wurde währenddessen neu gestartet.",
     } as Record<string, string>,
     untitled: "ein Projekt",
-    open: { cv: "Ansehen", listing: "Ansehen", fit: "Öffnen" },
+    open: { cv: "Ansehen", listing: "Ansehen", fit: "Öffnen", translation: "Zu den CVs" },
     badge: {
       reading: "Wird gelesen …",
       assessing: "Wird bewertet …",

@@ -35,6 +35,7 @@ const { assistantRoutes } = await import("./assistant/assistant.routes.js");
 const { applicationRoutes } = await import("./applications/application.routes.js");
 const { preferenceRoutes } = await import("./preferences/preferences.routes.js");
 const { savedCvRoutes } = await import("./savedCvs/savedCv.routes.js");
+const { translationRoutes } = await import("./translations/translation.routes.js");
 const { APP_VERSION } = await import("./platform/version.js");
 const { jobRoutes } = await import("./jobs/jobs.routes.js");
 const { modelJobs } = await import("./platform/modelJobs.js");
@@ -87,6 +88,7 @@ app.use((server) => {
   api.use("/jobs", jobRoutes);
   api.use("/preferences", preferenceRoutes);
   api.use("/cvs", savedCvRoutes);
+  api.use("/translations", translationRoutes);
   api.use("/admin", requireAccount(true), adminRoutes);
   server.use("/api/assma", api);
 });

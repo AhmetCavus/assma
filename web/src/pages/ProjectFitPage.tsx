@@ -19,6 +19,7 @@ import {
   RequirementList,
   type RequirementHandlers,
 } from "../components/Assessment";
+import { ProjectLink } from "../components/ProjectLink";
 import { useApplications } from "../lib/applications";
 import {
   candidateFrom,
@@ -299,6 +300,7 @@ export function ProjectFitPage({
         <div>
           <h1>{project.title}</h1>
           {subtitle && <p className="lead">{subtitle}</p>}
+          <ProjectLink project={project} preferences={preferences} />
         </div>
         <div className="header-buttons">
           <a

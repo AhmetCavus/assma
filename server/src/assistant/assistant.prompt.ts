@@ -20,6 +20,7 @@ const TARGET_LINES: Record<NavigationTarget, string> = {
   project_cv: "project_cv: this project's tailored CV",
   project_apply: "project_apply: apply for this project",
   progress: "progress: applications by week or month",
+  cvs: "cvs: the person's prepared CVs, to set up specialised CVs for any project",
 };
 
 /** The navigation targets that exist right now; project pages need a project in view. */
@@ -31,6 +32,7 @@ export function targetsFor(hasProject: boolean): NavigationTarget[] {
     "experience",
     "import",
     "progress",
+    "cvs",
   ];
   return hasProject ? [...general, "project", "project_cv", "project_apply"] : general;
 }
