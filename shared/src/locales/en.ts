@@ -1235,6 +1235,11 @@ export const en = {
       terracotta: "Terracotta",
       olive: "Olive",
       mist: "Mist",
+      rose: "Rose",
+      lavender: "Lavender",
+      mint: "Mint",
+      peach: "Peach",
+      sky: "Sky",
     },
     layoutLabel: "Layout",
     layouts: {
@@ -1248,6 +1253,11 @@ export const en = {
       minimal: "Minimal",
       margin: "Margin headings",
       columns: "Two columns",
+      timeline: "Timeline",
+      compact: "Compact",
+      centered: "Centered",
+      cards: "Cards",
+      stripe: "Stripe",
     },
     shapeLabel: "Photo frame",
     shapes: {

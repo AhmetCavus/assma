@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   cvDraftSchema,
+  withCvHeader,
+  profileInputSchema,
   SAVED_CV_LIMITS,
   savedCvInputSchema,
   fitBasis,
@@ -104,6 +106,7 @@ test("a CV draft keeps each reference once, in order", () => {
     language: null,
     translate: false,
     design: { theme: "aubergine", layout: "sidebar", photoShape: "circle" },
+    header: null,
     imageId: null,
     skills: null,
     skillYears: {},
@@ -145,4 +148,59 @@ test("a saved CV needs a name and keeps the full configuration", () => {
     savedCvInputSchema.safeParse({ name: "x".repeat(SAVED_CV_LIMITS.name + 1), cv: {} }).success,
     false,
   );
+});
+
+test("a CV header overrides the profile per field and hides contact lines only", () => {
+  const draft = cvDraftSchema.parse({
+    header: {
+      headline: " Mobile Lead ",
+      website: "mara.dev",
+      hidden: ["phone", "address", "phone"],
+    },
+  });
+  assert.deepEqual(draft.header, {
+    name: "",
+    headline: "Mobile Lead",
+    email: "",
+    phone: "",
+    address: "",
+    website: "https://mara.dev",
+    hidden: ["phone", "address"],
+  });
+  assert.equal(cvDraftSchema.parse({}).header, null);
+  for (const header of [
+    { email: "mara-at-example" },
+    { phone: "call me" },
+    { hidden: ["name"] },
+    { hidden: ["headline"] },
+    { headline: "x".repeat(81) },
+  ]) {
+    assert.equal(cvDraftSchema.safeParse({ header }).success, false, JSON.stringify(header));
+  }
+});
+
+test("a CV header replaces filled fields, follows the profile otherwise and hides lines", () => {
+  const profile = profileInputSchema.parse({
+    name: "Mara Linden",
+    headline: "Software Engineer",
+    location: "Berlin",
+    email: "mara@example.com",
+    phone: "+49 30 123",
+    address: "Hauptstr. 1, Berlin",
+    website: "https://mara.dev",
+  });
+  assert.equal(withCvHeader(profile, null), profile);
+  const header = cvDraftSchema.parse({
+    header: { headline: "Mobile Lead", email: "work@example.com", hidden: ["phone", "address"] },
+  }).header;
+  const shown = withCvHeader(profile, header);
+  assert.equal(shown.name, "Mara Linden");
+  assert.equal(shown.headline, "Mobile Lead");
+  assert.equal(shown.email, "work@example.com");
+  assert.equal(shown.phone, "");
+  assert.equal(shown.address, "");
+  // The location stands in for a missing address, so hiding the address hides it as well.
+  assert.equal(shown.location, "");
+  assert.equal(shown.website, "https://mara.dev");
+  assert.equal(profile.headline, "Software Engineer");
 });

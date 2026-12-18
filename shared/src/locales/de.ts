@@ -1251,6 +1251,11 @@ export const de: Copy = {
       terracotta: "Terrakotta",
       olive: "Oliv",
       mist: "Nebel",
+      rose: "Rosé",
+      lavender: "Lavendel",
+      mint: "Minze",
+      peach: "Pfirsich",
+      sky: "Himmel",
     },
     layoutLabel: "Layout",
     layouts: {
@@ -1264,6 +1269,11 @@ export const de: Copy = {
       minimal: "Minimal",
       margin: "Randspalte",
       columns: "Zwei Spalten",
+      timeline: "Zeitleiste",
+      compact: "Kompakt",
+      centered: "Zentriert",
+      cards: "Karten",
+      stripe: "Randstreifen",
     },
     shapeLabel: "Fotorahmen",
     shapes: {

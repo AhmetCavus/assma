@@ -4,6 +4,7 @@ import {
   CV_LAYOUTS,
   CV_THEME_IDS,
   CV_THEMES,
+  withCvHeader,
   cssColor,
   PHOTO_SHAPES,
   type CvDesign,
@@ -206,7 +207,7 @@ export function CvEditorPage({
   const skills = draft.skills ?? recommended;
   const photo = experience.images.find((image) => image.id === draft.imageId)?.dataUrl ?? null;
   const original = cvDocument({
-    profile: experience.profile,
+    profile: withCvHeader(experience.profile, draft.header),
     summary: draft.summary,
     references: selected,
     allReferences: references,
