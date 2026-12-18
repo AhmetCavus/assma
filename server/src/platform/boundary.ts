@@ -3,10 +3,10 @@ import type { YappioServer } from "yappio";
 
 // With the oauth option, Yappio serves its generic API (/collection, /channel, /media, ...) to
 // admin and root tokens only, and its own login, profile and token routes not at all. Experience
-// records hold a person's CV data; not even admins read them through the generic API (the admin
+// records and their translations hold a person's CV data; not even admins read them through the generic API (the admin
 // panel shows totals only, never content).
 const SEALED_COLLECTIONS =
-  /^\/collection\/(assmaexperienceprofile|assmaexperiencereference|assmaproject|assmaprofileimage|assmaapplication|assmaapplicationfile)(\/|$)/i;
+  /^\/collection\/(assmaexperienceprofile|assmaexperiencereference|assmaproject|assmaprofileimage|assmaapplication|assmaapplicationfile|assmatranslation)(\/|$)/i;
 const ASSMA_API = "/api/assma/";
 
 export function installBoundaryFirst(server: YappioServer, allowedOrigins: string[]): void {

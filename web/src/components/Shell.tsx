@@ -16,6 +16,7 @@ const ICONS: Record<string, IconName> = {
   "/dashboard": "grid",
   "/projects": "folder",
   "/experience": "user",
+  "/cv": "file",
   "/progress": "chart",
 };
 
@@ -36,6 +37,7 @@ export function Shell({
     { path: "/dashboard", label: copy.nav.dashboard },
     { path: "/projects", label: copy.nav.projects },
     { path: "/experience", label: copy.nav.experience },
+    { path: "/cv", label: copy.nav.cvs },
     { path: "/progress", label: copy.nav.progress },
   ];
   const { projects } = useProjects(session.api, () => session.signOut(copy.common.sessionExpired));

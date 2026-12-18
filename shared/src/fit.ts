@@ -202,6 +202,8 @@ export const cvDraftSchema = z.object({
   summary: z.string().trim().max(FIT_LIMITS.summary).default(""),
   /** Language of headings, dates and units; null follows the interface language. */
   language: z.enum(CV_LANGUAGES).nullable().default(null),
+  /** Show the content (summary, roles, project texts …) translated into the CV language. */
+  translate: z.boolean().default(false),
   design: cvDesignSchema.default(DEFAULT_CV_DESIGN),
   /** The photo on this CV; null for none. */
   imageId: identifier.nullable().default(null),

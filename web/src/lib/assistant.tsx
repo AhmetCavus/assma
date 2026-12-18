@@ -111,7 +111,11 @@ export function viewOf(path: string): Assistant["view"] {
             ? "experience"
             : path.startsWith("/progress")
               ? "progress"
-              : "dashboard";
+              : path === "/cv"
+                ? "cvs"
+                : path.startsWith("/cv/")
+                  ? "cv"
+                  : "dashboard";
   return { page, projectId: null, applicationId: null };
 }
 
@@ -136,15 +140,18 @@ function pathOf(target: NavigationTarget, view: Assistant["view"]): string | nul
       return project ? `/projects/${project}/apply` : null;
     case "progress":
       return "/progress";
+    case "cvs":
+      return "/cv";
   }
 }
 
-/** Keys 1–4 open the pages in navigation order. */
+/** Keys 1–5 open the pages in navigation order. */
 const PAGE_KEYS: Record<string, string> = {
   "1": "/dashboard",
   "2": "/projects",
   "3": "/experience",
-  "4": "/progress",
+  "4": "/cv",
+  "5": "/progress",
 };
 
 const HISTORY_KEY = "assma.assistant.history";

@@ -216,3 +216,17 @@ test("the model context always fits one part, so Ollama never cuts the prompt", 
   assert.equal(contextFor(ask("x".repeat(100))), 6144);
   assert.ok(contextFor(ask("x".repeat(12_000))) >= 12_000 / 3 + 4500);
 });
+
+test("the last progress of a finished job is stored, however recently the one before was", async () => {
+  // Writes are throttled: only the heartbeat after a long pause would store the update.
+  const { jobs, calls } = cluster(1, { flushMs: 60_000 });
+  const started = await jobs.start("a", "cv", { label: "a" });
+  await settle();
+  calls[0]!.progress({ found: 7, part: 2, parts: 2 });
+  calls[0]!.finish();
+  await jobs.idle();
+  const [listed] = await jobs.list("a");
+  assert.equal(listed?.id, started.id);
+  assert.equal(listed?.state, "done");
+  assert.deepEqual(listed?.progress, { found: 7, part: 2, parts: 2 });
+});

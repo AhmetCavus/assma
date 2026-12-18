@@ -19,5 +19,5 @@ test("every collection with ownerId is removed when its person leaves assma", as
       `${file} has ownerId but is missing from OWNED_COLLECTIONS in models/owned.ts`,
     );
   }
-  assert.equal(owned, 10);
+  assert.equal(owned, 11);
 });

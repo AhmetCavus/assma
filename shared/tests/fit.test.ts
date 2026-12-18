@@ -102,6 +102,7 @@ test("a CV draft keeps each reference once, in order", () => {
   assert.deepEqual(cvDraftSchema.parse({ summary: " Hi ", referenceIds: [E02, E01, E02] }), {
     summary: "Hi",
     language: null,
+    translate: false,
     design: { theme: "aubergine", layout: "sidebar", photoShape: "circle" },
     imageId: null,
     skills: null,

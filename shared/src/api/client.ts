@@ -37,6 +37,13 @@ import type { CorrectionInput } from "../assessment.js";
 import type { AssessmentView } from "../assessmentView.js";
 import { storedPreferencesSchema, type EconomicPreferencesInput } from "../preferences.js";
 import { savedCvSchema, type SavedCvInput } from "../savedCvs.js";
+import type { CvLanguage } from "../cvDesign.js";
+import {
+  translationEntrySchema,
+  translationJobSchema,
+  type TranslationEdit,
+  type TranslationRequest,
+} from "../translations.js";
 import {
   applicationFileContentSchema,
   applicationSchema,
@@ -193,6 +200,38 @@ export class AssmaApi {
 
   deleteSavedCv(id: string) {
     return this.call("delete", `/cvs/${id}`, z.object({ id: z.string() }));
+  }
+
+  translations(language: CvLanguage) {
+    return this.call("get", `/translations/${language}`, z.array(translationEntrySchema));
+  }
+
+  /** Starts translating the texts without a translation; job null when there are none. */
+  translate(language: CvLanguage, input: TranslationRequest) {
+    return this.call(
+      "post",
+      `/translations/${language}/jobs`,
+      z.object({ job: translationJobSchema.nullable() }),
+      input,
+    );
+  }
+
+  translationJob(id: string) {
+    return this.call("get", `/translations/jobs/${id}`, translationJobSchema);
+  }
+
+  cancelTranslation(id: string) {
+    return this.call("delete", `/translations/jobs/${id}`, z.object({ id: z.string() }));
+  }
+
+  editTranslation(language: CvLanguage, input: TranslationEdit) {
+    return this.call("put", `/translations/${language}`, translationEntrySchema, input);
+  }
+
+  resetTranslation(language: CvLanguage, source: string) {
+    return this.call("post", `/translations/${language}/reset`, z.object({ source: z.string() }), {
+      source,
+    });
   }
 
   confirmUsage(referenceId: string, input: UsageConfirmation) {

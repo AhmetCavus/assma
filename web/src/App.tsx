@@ -13,7 +13,8 @@ import { ExperiencePage } from "./pages/ExperiencePage";
 import { LandingPage } from "./pages/LandingPage";
 import { LegalPage } from "./pages/LegalPage";
 import { ProjectApplyPage } from "./pages/ProjectApplyPage";
-import { ProjectCvPage } from "./pages/ProjectCvPage";
+import { CvEditorPage } from "./pages/CvEditorPage";
+import { CvLibraryPage } from "./pages/CvLibraryPage";
 import { ProjectEditorPage } from "./pages/ProjectEditorPage";
 import { ProjectFitPage } from "./pages/ProjectFitPage";
 import { ProgressPage } from "./pages/ProgressPage";
@@ -27,13 +28,21 @@ const WORKSPACE_PATHS = [
   "/experience/import",
   "/experience/new",
   "/progress",
+  "/cv",
+  "/cv/new",
 ];
 const PROJECT_PATH = /^\/projects\/([a-f0-9]{24})(\/edit|\/cv|\/apply)?$/;
 const APPLICATION_PATH = /^\/applications\/([a-f0-9]{24})$/;
+const SAVED_CV_PATH = /^\/cv\/([a-f0-9]{24})$/;
 
 /** Pages behind sign-in; a reload of one restores the session from yappio-auth. */
 function isWorkspacePath(path: string): boolean {
-  return WORKSPACE_PATHS.includes(path) || PROJECT_PATH.test(path) || APPLICATION_PATH.test(path);
+  return (
+    WORKSPACE_PATHS.includes(path) ||
+    PROJECT_PATH.test(path) ||
+    APPLICATION_PATH.test(path) ||
+    SAVED_CV_PATH.test(path)
+  );
 }
 
 export default function App() {
@@ -45,6 +54,7 @@ export default function App() {
   const projectId = projectMatch?.[1] ?? null;
   const projectView = projectMatch?.[2] ?? "";
   const applicationId = APPLICATION_PATH.exec(path)?.[1] ?? null;
+  const savedCvId = SAVED_CV_PATH.exec(path)?.[1] ?? null;
   const inWorkspace = isWorkspacePath(path);
   const onAuthPage = path === "/login" || path === "/signup";
   // Legal pages are open to everyone, signed in or not.
@@ -104,9 +114,9 @@ export default function App() {
             preferences={preferences}
           />
         ) : projectId && projectView === "/cv" ? (
-          <ProjectCvPage
+          <CvEditorPage
             key={`${projectId}-cv`}
-            id={projectId}
+            target={{ kind: "project", id: projectId }}
             session={session}
             preferences={preferences}
           />
@@ -127,6 +137,15 @@ export default function App() {
           <CvImportPage session={session} preferences={preferences} />
         ) : path === "/experience" ? (
           <ExperiencePage session={session} preferences={preferences} />
+        ) : savedCvId || path === "/cv/new" ? (
+          <CvEditorPage
+            key={`cv-${savedCvId ?? "new"}`}
+            target={{ kind: "saved", id: savedCvId }}
+            session={session}
+            preferences={preferences}
+          />
+        ) : path === "/cv" ? (
+          <CvLibraryPage session={session} preferences={preferences} />
         ) : path === "/progress" ? (
           <ProgressPage session={session} preferences={preferences} />
         ) : (

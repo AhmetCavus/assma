@@ -5,6 +5,7 @@ import { assessmentSummarySchema } from "./assessmentView.js";
 import { experienceProfileSchema, experienceReferenceSchema } from "./experience.js";
 import { cvDraftSchema, FIT_LIMITS, fitSchema } from "./fit.js";
 import { projectStatusSchema, type ProjectStatus } from "./projects.js";
+import { translationMapSchema } from "./translations.js";
 
 /**
  * Contracts for applications. An application is recorded when the person confirms that an
@@ -58,6 +59,8 @@ export type PortalDetails = z.infer<typeof portalDetailsSchema>;
 export const cvChoiceSchema = cvDraftSchema.extend({
   language: z.enum(CV_LANGUAGES),
   skills: z.array(z.string().trim().min(1).max(40)).max(FIT_LIMITS.cvSkills),
+  /** The translations the CV shows, by source text; empty when it is not translated. */
+  translations: translationMapSchema.default({}),
 });
 export type CvChoice = z.infer<typeof cvChoiceSchema>;
 
@@ -132,6 +135,8 @@ export const snapshotSchema = z.object({
     design: cvDesignSchema,
     /** The photo as a data URL, or null for none. */
     photo: z.string().nullable(),
+    /** Translated content by source text; empty for a CV in its original wording. */
+    translations: z.record(z.string(), z.string()).default({}),
   }),
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;

@@ -94,7 +94,8 @@ export function ShortcutGuide({ preferences }: { preferences: Preferences }) {
             <Row keys={["1"]}>{text.page(copy.nav.dashboard)}</Row>
             <Row keys={["2"]}>{text.page(copy.nav.projects)}</Row>
             <Row keys={["3"]}>{text.page(copy.nav.experience)}</Row>
-            <Row keys={["4"]}>{text.page(copy.nav.progress)}</Row>
+            <Row keys={["4"]}>{text.page(copy.nav.cvs)}</Row>
+            <Row keys={["5"]}>{text.page(copy.nav.progress)}</Row>
             <Row keys={["?"]}>{text.guide}</Row>
             <Row keys={["D"]}>{text.theme}</Row>
           </dl>

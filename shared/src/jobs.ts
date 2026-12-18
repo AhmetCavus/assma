@@ -1,14 +1,14 @@
 import { z } from "zod";
 
 /** Model tasks that run in the background; the assistant reports the finished ones. */
-export const JOB_KINDS = ["cv", "listing", "fit", "assistant"] as const;
+export const JOB_KINDS = ["cv", "listing", "fit", "translation", "assistant"] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
 /** One background job as the browser sees it, without its input or result. */
 export const jobSummarySchema = z.object({
   id: z.string(),
   kind: z.enum(JOB_KINDS),
-  /** The project a listing or fit job is about; null for account-wide jobs. */
+  /** The project a listing or fit job is about, the language of a translation; null otherwise. */
   subject: z.string().nullable(),
   /** A readable name of the subject (the project title), when there is one. */
   title: z.string(),

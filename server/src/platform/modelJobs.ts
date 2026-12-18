@@ -352,6 +352,10 @@ export class ModelJobs {
     } finally {
       clearInterval(timer);
       await beating;
+      // The last update may still wait for its flush; notices read the stored progress.
+      if (latest && !controller.signal.aborted) {
+        await beat(true);
+      }
     }
     if (controller.signal.aborted) {
       // Cancelled or replaced: the job is already gone from the store.

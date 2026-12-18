@@ -140,6 +140,8 @@ export function jobPath(job: Pick<JobSummary, "kind" | "subject">): string {
       return job.subject ? `/projects/${job.subject}/edit` : "/projects";
     case "fit":
       return job.subject ? `/projects/${job.subject}` : "/projects";
+    case "translation":
+      return "/cv";
     default:
       return "/dashboard";
   }
