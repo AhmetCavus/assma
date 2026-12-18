@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   translationKey,
   type AssmaApi,
@@ -60,9 +60,15 @@ export function useTranslations(
   const [job, setJob] = useState<TranslationJob | null>(null);
   const [total, setTotal] = useState(0);
   const [failure, setFailure] = useState<string | null>(null);
+  // The language on screen: an answer for another one arrived too late and is dropped.
+  const shown = useRef(language);
+  shown.current = language;
 
   const reload = useCallback(async () => {
     const list = await api.translations(language);
+    if (shown.current !== language) {
+      return;
+    }
     setEntries(new Map(list.map((entry) => [translationKey(entry.source), entry])));
     setLoaded(true);
   }, [api, language]);
@@ -140,9 +146,12 @@ export function useTranslations(
       setFailure(null);
       try {
         const { job: started } = await api.translate(language, { texts: [...texts] });
+        storeJob(language, started?.id ?? null);
+        if (shown.current !== language) {
+          return;
+        }
         setJob(started);
         setTotal(started?.total ?? 0);
-        storeJob(language, started?.id ?? null);
         if (!started) {
           await reload();
         }
@@ -166,6 +175,9 @@ export function useTranslations(
     edit: async (source, text) => {
       try {
         const entry = await api.editTranslation(language, { source, text });
+        if (shown.current !== language) {
+          return;
+        }
         setEntries((current) => new Map(current).set(translationKey(entry.source), entry));
       } catch (error) {
         onError(error);
@@ -174,6 +186,9 @@ export function useTranslations(
     reset: async (source) => {
       try {
         await api.resetTranslation(language, source);
+        if (shown.current !== language) {
+          return;
+        }
         setEntries((current) => {
           const next = new Map(current);
           next.delete(translationKey(source));

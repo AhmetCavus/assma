@@ -69,9 +69,13 @@ app.use((server) => {
   // Bodies are read only after the session check. A CV's text (100,000 characters, mostly
   // one to three bytes in UTF-8 plus JSON escapes) needs more room than everything else.
   const cvText = express.json({ limit: "512kb" });
-  // A CV (100,000 characters) or a captured listing with its brief (30,000 characters).
+  // A CV (100,000 characters), a captured listing with its brief (30,000 characters) or the
+  // texts of a CV to translate (up to 300).
   const large = (path: string) =>
-    path === "/experience/import" || path === "/experience/images" || path.startsWith("/projects");
+    path === "/experience/import" ||
+    path === "/experience/images" ||
+    path.startsWith("/projects") ||
+    /^\/translations\/[^/]+\/jobs$/.test(path);
   const regular = express.json({ limit: "64kb" });
   // A recorded application carries the exact CV PDF (up to 3 MB, base64 in JSON).
   const submission = express.json({ limit: "4.5mb" });
