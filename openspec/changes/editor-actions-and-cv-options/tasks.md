@@ -10,18 +10,18 @@
 ## 2. Web: rendering
 
 - [x] 2.1 Resolve the header once in `lib/cvDocument.ts` (override → profile → minus hidden) and use it in the PDF, the preview and `cvMarkdown`. The translation map includes the overridden headline. Verify: unit tests on the resolver; Markdown of a CV with a hidden phone has no phone line.
-- [ ] 2.2 Draw the five new layouts in the PDF, building on the existing flow and band helpers. Verify: a test renders every layout × long and short fixture without throwing, with every reference present and no text outside the page.
-- [ ] 2.3 Add the same five layouts to the preview. Verify: in the browser, preview and PDF match for each new layout with a pastel and a dark theme, with and without a photo.
+- [x] 2.2 Draw the five new layouts in the PDF, building on the existing flow and band helpers. Verify: a test renders every layout × long and short fixture without throwing, with every reference present and no text outside the page. _Done with a scratch harness (Vite SSR, 15 layouts × 2 themes × long/short, pdftotext checks for every reference and for words outside the page, page images reviewed), not a committed test: the web package has no test runner and the PDF code needs Vite for its fonts._
+- [x] 2.3 Add the same five layouts to the preview. Verify: in the browser, preview and PDF match for each new layout with a pastel and a dark theme, with and without a photo.
 
 ## 3. Web: editors
 
-- [ ] 3.1 Add the icons `arrow-left`, `archive`, `restore` and `save`, and a `PageActions` component (right-aligned, sticky, labels collapse below 640 px except the primary action, `aria-label` + `title`).
-- [ ] 3.2 Project editor: move Save / Back to overview / Archive-Restore / Delete into `PageActions` (submit through `form="project-form"`) and remove the bottom row. Verify in the browser: new and existing project, Enter submits, Delete confirms, light/dark, 390 px without horizontal scroll, and the bar stays visible at the end of the form.
-- [ ] 3.3 CV generator: move Save and "Apply with this CV" into `PageActions` for project and library CVs, and remove the bottom row. Verify in the browser: Save disabled until a change; Apply appears only for project CVs.
-- [ ] 3.4 CV generator: add the Header section (profile values as placeholders, "Show on CV" toggles, "Reset to profile"). Verify in the browser: override the title, hide the address, save, reload; copy the saved CV into a project; apply and then change the override, and the application keeps the old value.
+- [x] 3.1 Add the icons `arrow-left`, `archive`, `restore` and `save`, and a `PageActions` component (right-aligned, sticky, labels collapse below 640 px except the primary action, `aria-label` + `title`).
+- [x] 3.2 Project editor: move Save / Back to overview / Archive-Restore / Delete into `PageActions` (submit through `form="project-form"`) and remove the bottom row. Verify in the browser: new and existing project, Enter submits, Delete confirms, light/dark, 390 px without horizontal scroll, and the bar stays visible at the end of the form.
+- [x] 3.3 CV generator: move Save and "Apply with this CV" into `PageActions` for project and library CVs, and remove the bottom row. Verify in the browser: Save disabled until a change; Apply appears only for project CVs.
+- [x] 3.4 CV generator: add the Header section (profile values as placeholders, "Show on CV" toggles, "Reset to profile"). Verify in the browser: override the title, hide the address, save, reload; copy the saved CV into a project; apply and then change the override, and the application keeps the old value.
 
 ## 4. Integration
 
-- [ ] 4.1 `npm run check`, `npm test` and `npm run format:check` pass.
-- [ ] 4.2 Update the README pages table and the screenshots if the CV page changed visibly.
+- [x] 4.1 `npm run check`, `npm test` and `npm run format:check` pass.
+- [x] 4.2 Update the README pages table and the screenshots if the CV page changed visibly.
 - [ ] 4.3 Archive the change with `openspec archive editor-actions-and-cv-options` once shipped.

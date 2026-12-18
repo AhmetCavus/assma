@@ -1322,7 +1322,16 @@ function useFramedPhoto(cv: CvDocument): string | null {
 }
 
 /** Layouts that show the skill matrix as a two-column grid. */
-const GRID_MATRIX: readonly CvDesign["layout"][] = ["modern", "banner", "minimal", "margin"];
+const GRID_MATRIX: readonly CvDesign["layout"][] = [
+  "modern",
+  "banner",
+  "minimal",
+  "margin",
+  "timeline",
+  "compact",
+  "centered",
+  "stripe",
+];
 
 /** The same layouts as the PDF, scaled to the preview column. */
 function CvPreview({ cv }: { cv: CvDocument }) {
@@ -1340,7 +1349,9 @@ function CvPreview({ cv }: { cv: CvDocument }) {
   } as CSSProperties;
   const longest = Math.max(...cv.matrix.map((row) => row.years), 1);
   const share = (years: number) => `${Math.max(4, (years / longest) * 100)}%`;
-  const dated = layout === "classic";
+  // Periods in a column on the left; languages on one line.
+  const dated = layout === "classic" || layout === "timeline";
+  const languageLine = layout === "classic" || layout === "compact";
 
   const identity = (
     <div className="cv-identity">
@@ -1487,7 +1498,7 @@ function CvPreview({ cv }: { cv: CvDocument }) {
   );
   const languages =
     cv.languages.length > 0 &&
-    (dated ? (
+    (languageLine ? (
       <section>
         <h4>{cv.labels.languages}</h4>
         <p>{cv.languages.map((entry) => `${entry.name} – ${entry.level}`).join(" · ")}</p>
@@ -1647,6 +1658,59 @@ function CvPreview({ cv }: { cv: CvDocument }) {
           {languages}
           {certificates}
           {hobbies}
+        </div>
+      </article>
+    );
+  }
+  if (
+    layout === "timeline" ||
+    layout === "compact" ||
+    layout === "stripe" ||
+    layout === "centered"
+  ) {
+    return (
+      <article className={`cv-sheet layout-${layout}`} style={style}>
+        <header className="cv-head">
+          <div>
+            {identity}
+            {contactLine}
+          </div>
+          {image}
+        </header>
+        <div className="cv-main">
+          {summary}
+          {matrixBars}
+          {roles}
+          {projects}
+          {education}
+          {languages}
+          {certificates}
+          {hobbies}
+        </div>
+      </article>
+    );
+  }
+  if (layout === "cards") {
+    return (
+      <article className="cv-sheet layout-cards" style={style}>
+        <header className="cv-head">
+          <div>
+            {identity}
+            {contactLine}
+          </div>
+          {image}
+        </header>
+        <div className="cv-main">{summary}</div>
+        <div className="cv-columns">
+          <div className="cv-main">{projects}</div>
+          <aside className="cv-aside">
+            {matrixBars}
+            {roles}
+            {education}
+            {languages}
+            {certificates}
+            {hobbies}
+          </aside>
         </div>
       </article>
     );

@@ -2623,6 +2623,212 @@ h2 {
   bottom: 10%;
 }
 
+/* Layouts: timeline, compact, centered, cards, stripe */
+.layout-timeline .cv-entry.dated:not(.plain) {
+  margin-bottom: 0;
+}
+
+.layout-timeline .cv-entry.dated:not(.plain) > div {
+  position: relative;
+  padding: 0 0 10px 12px;
+  border-left: 1.5px solid var(--cv-accent);
+}
+
+.layout-timeline .cv-entry.dated:not(.plain) > div::before {
+  content: "";
+  position: absolute;
+  left: -4.5px;
+  top: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cv-accent);
+}
+
+.layout-compact {
+  font-size: 0.62rem;
+  line-height: 1.38;
+}
+
+.layout-compact section {
+  margin-top: 8px;
+}
+
+.layout-compact .cv-identity .cv-name {
+  font-size: 1.25rem;
+}
+
+.layout-compact .cv-entry {
+  margin-bottom: 6px;
+}
+
+.layout-compact .cv-head .cv-photo {
+  width: 62px;
+  height: 62px;
+}
+
+.layout-centered .cv-head {
+  flex-direction: column-reverse;
+  align-items: center;
+  text-align: center;
+}
+
+.layout-centered .cv-head .cv-photo {
+  width: 78px;
+  height: 78px;
+}
+
+.layout-centered h4 {
+  text-align: center;
+  border-bottom: 0;
+  padding-bottom: 4px;
+  background: linear-gradient(var(--cv-accent), var(--cv-accent)) center bottom / 26px 2px no-repeat;
+}
+
+.layout-cards > .cv-main section,
+.layout-cards .cv-aside section,
+.layout-cards .cv-entry {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--cv-tint);
+}
+
+.layout-cards .cv-entry {
+  border-left: 0;
+}
+
+.layout-cards .cv-entry::before {
+  display: none;
+}
+
+.layout-cards :is(.cv-tags span, .cv-bar, .cv-dots i:not(.on)) {
+  background: #fff;
+}
+
+.layout-cards .cv-aside section + section {
+  margin-top: 8px;
+}
+
+.layout-stripe {
+  border-left: 12px solid var(--cv-panel);
+}
+
+.layout-stripe .cv-main h4 {
+  position: relative;
+}
+
+.layout-stripe .cv-main h4::before {
+  content: "";
+  position: absolute;
+  left: -16px;
+  top: 0.4em;
+  width: 11px;
+  height: 2px;
+  background: var(--cv-accent);
+}
+
+.thumb-timeline i:nth-child(1) {
+  left: 8%;
+  width: 50%;
+  top: 8%;
+  height: 8%;
+}
+.thumb-timeline i:nth-child(2) {
+  left: 30%;
+  width: 3px;
+  top: 24%;
+  bottom: 8%;
+  background: #6e40b2;
+}
+.thumb-timeline i:nth-child(3) {
+  left: 40%;
+  right: 8%;
+  top: 24%;
+  bottom: 8%;
+  background: #e6dff0;
+}
+.thumb-compact i:nth-child(1) {
+  left: 8%;
+  width: 40%;
+  top: 6%;
+  height: 5%;
+}
+.thumb-compact i:nth-child(2) {
+  left: 8%;
+  right: 8%;
+  top: 16%;
+  bottom: 6%;
+  background: repeating-linear-gradient(#e6dff0 0 3px, transparent 3px 5px);
+}
+.thumb-compact i:nth-child(3) {
+  right: 8%;
+  width: 16%;
+  top: 4%;
+  height: 10%;
+}
+.thumb-centered i:nth-child(1) {
+  left: 38%;
+  width: 24%;
+  top: 6%;
+  height: 16%;
+  border-radius: 50%;
+}
+.thumb-centered i:nth-child(2) {
+  left: 22%;
+  right: 22%;
+  top: 27%;
+  height: 7%;
+}
+.thumb-centered i:nth-child(3) {
+  left: 8%;
+  right: 8%;
+  top: 40%;
+  bottom: 8%;
+  background: #e6dff0;
+}
+.thumb-cards i:nth-child(1) {
+  left: 8%;
+  right: 8%;
+  top: 8%;
+  height: 8%;
+}
+.thumb-cards i:nth-child(2) {
+  left: 8%;
+  width: 52%;
+  top: 24%;
+  bottom: 8%;
+  border-radius: 3px;
+  background: repeating-linear-gradient(#e6dff0 0 10px, #fff 10px 13px);
+}
+.thumb-cards i:nth-child(3) {
+  right: 8%;
+  width: 26%;
+  top: 24%;
+  bottom: 30%;
+  border-radius: 3px;
+  background: #e6dff0;
+}
+.thumb-stripe i:nth-child(1) {
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 12%;
+  background: #3b2a55;
+}
+.thumb-stripe i:nth-child(2) {
+  left: 22%;
+  width: 46%;
+  top: 8%;
+  height: 8%;
+}
+.thumb-stripe i:nth-child(3) {
+  left: 22%;
+  right: 8%;
+  top: 24%;
+  bottom: 8%;
+  background: #e6dff0;
+}
+
 /* Skill and role years */
 /* Saved CV configurations */
 .saved-cvs {
