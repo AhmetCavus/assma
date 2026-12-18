@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { identifier } from "./account.js";
 import { CV_LANGUAGES, cvDesignSchema, DEFAULT_CV_DESIGN } from "./cvDesign.js";
+import { cvHeaderSchema } from "./experience.js";
 
 /**
  * The experience fit of a project and the tailored CV drafted for it.
@@ -205,6 +206,8 @@ export const cvDraftSchema = z.object({
   /** Show the content (summary, roles, project texts …) translated into the CV language. */
   translate: z.boolean().default(false),
   design: cvDesignSchema.default(DEFAULT_CV_DESIGN),
+  /** Name, job title and contact lines for this CV; null shows the profile's. */
+  header: cvHeaderSchema.nullable().default(null),
   /** The photo on this CV; null for none. */
   imageId: identifier.nullable().default(null),
   /** Skills shown in the matrix, in order; null lets assma choose (project-relevant first). */

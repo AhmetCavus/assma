@@ -73,7 +73,7 @@ export const CV_THEMES = {
     panelText: "#ffffff",
     panelMuted: "#f2c27a",
     panelTrack: "#45474c",
-    accent: "#b4741f",
+    accent: "#9a6419",
     tint: "#f8ecda",
     track: "#ece4d6",
   }),
@@ -91,7 +91,7 @@ export const CV_THEMES = {
     ...BASE,
     panel: "#f1e9dc",
     panelText: "#2b2420",
-    panelMuted: "#8a6d4b",
+    panelMuted: "#7a5e3e",
     panelTrack: "#e0d3bf",
     accent: "#8a5a2b",
     tint: "#f4ebdd",
@@ -147,6 +147,57 @@ export const CV_THEMES = {
     tint: "#e8eff6",
     track: "#dde6ef",
   }),
+  // Pastel themes: a light colour area with dark text, like mist.
+  rose: palette({
+    ...BASE,
+    panel: "#f9e1e6",
+    panelText: "#3a1f27",
+    panelMuted: "#86485a",
+    panelTrack: "#efc9d2",
+    accent: "#a43d5c",
+    tint: "#fbeaee",
+    track: "#f3d9df",
+  }),
+  lavender: palette({
+    ...BASE,
+    panel: "#e9e3f7",
+    panelText: "#2a2340",
+    panelMuted: "#5e4f8c",
+    panelTrack: "#d6cdee",
+    accent: "#6a4fb0",
+    tint: "#f0ecfa",
+    track: "#e2dbf3",
+  }),
+  mint: palette({
+    ...BASE,
+    panel: "#dcf1e7",
+    panelText: "#1d3329",
+    panelMuted: "#3f6b57",
+    panelTrack: "#c3e3d3",
+    accent: "#2c7356",
+    tint: "#e6f5ee",
+    track: "#d3ebdf",
+  }),
+  peach: palette({
+    ...BASE,
+    panel: "#fde6d6",
+    panelText: "#3b261a",
+    panelMuted: "#8a4f2c",
+    panelTrack: "#f3cfb6",
+    accent: "#a8512a",
+    tint: "#fdeee3",
+    track: "#f6dccb",
+  }),
+  sky: palette({
+    ...BASE,
+    panel: "#dcecf9",
+    panelText: "#1c2c3d",
+    panelMuted: "#3c5f80",
+    panelTrack: "#c3dbf0",
+    accent: "#2f6a9e",
+    tint: "#e7f2fb",
+    track: "#d3e5f4",
+  }),
 } satisfies Record<string, CvPalette>;
 
 export type CvThemeId = keyof typeof CV_THEMES;
@@ -164,6 +215,11 @@ export const CV_LAYOUTS = [
   "minimal",
   "margin",
   "columns",
+  "timeline",
+  "compact",
+  "centered",
+  "cards",
+  "stripe",
 ] as const;
 export type CvLayoutId = (typeof CV_LAYOUTS)[number];
 
@@ -182,9 +238,11 @@ export const CV_LANGUAGES = ["de", "en"] as const;
 export type CvLanguage = (typeof CV_LANGUAGES)[number];
 
 export const cvDesignSchema = z.object({
-  theme: z.enum(CV_THEME_IDS as [CvThemeId, ...CvThemeId[]]).default("aubergine"),
-  layout: z.enum(CV_LAYOUTS).default("sidebar"),
-  photoShape: z.enum(PHOTO_SHAPES).default("circle"),
+  // An unknown value (a design from a newer or older version) falls back to the default
+  // instead of failing the whole CV.
+  theme: z.enum(CV_THEME_IDS as [CvThemeId, ...CvThemeId[]]).catch("aubergine"),
+  layout: z.enum(CV_LAYOUTS).catch("sidebar"),
+  photoShape: z.enum(PHOTO_SHAPES).catch("circle"),
 });
 export type CvDesign = z.infer<typeof cvDesignSchema>;
 

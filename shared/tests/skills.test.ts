@@ -141,9 +141,9 @@ test("education needs a degree and an end not before its start; newest first", (
   );
 });
 
-test("the design keeps the original layout as default and rejects unknown options", () => {
-  assert.equal(CV_LAYOUTS.length, 10);
-  assert.equal(CV_THEME_IDS.length, 11);
+test("the design keeps the original layout as default and replaces unknown options", () => {
+  assert.equal(CV_LAYOUTS.length, 15);
+  assert.equal(CV_THEME_IDS.length, 16);
   assert.equal(CV_LAYOUTS[0], "sidebar");
   assert.deepEqual(cvDesignSchema.parse({}), {
     theme: "aubergine",
@@ -151,8 +151,8 @@ test("the design keeps the original layout as default and rejects unknown option
     photoShape: "circle",
   });
   assert.ok(CV_THEME_IDS.includes("sand"));
-  assert.equal(cvDesignSchema.safeParse({ layout: "fancy" }).success, false);
-  assert.equal(cvDesignSchema.safeParse({ photoShape: "star" }).success, false);
+  assert.equal(cvDesignSchema.parse({ layout: "fancy" }).layout, "sidebar");
+  assert.equal(cvDesignSchema.parse({ photoShape: "star" }).photoShape, "circle");
 });
 
 test("the CV matrix lists chosen skills alphabetically with the years set by hand", () => {
@@ -192,8 +192,14 @@ test("work experience shows the top roles, or the chosen and added ones with the
 });
 
 test("a role field with several roles counts each of them", () => {
-  assert.deepEqual(splitRoles("Fullstack Developer / AI Developer"), ["Fullstack Developer", "AI Developer"]);
-  assert.deepEqual(splitRoles("Fullstack Developer/AI Developer"), ["Fullstack Developer", "AI Developer"]);
+  assert.deepEqual(splitRoles("Fullstack Developer / AI Developer"), [
+    "Fullstack Developer",
+    "AI Developer",
+  ]);
+  assert.deepEqual(splitRoles("Fullstack Developer/AI Developer"), [
+    "Fullstack Developer",
+    "AI Developer",
+  ]);
   assert.deepEqual(splitRoles("Developer & Architect"), ["Developer", "Architect"]);
   assert.deepEqual(splitRoles("Developer, Tech Lead,"), ["Developer", "Tech Lead"]);
   assert.deepEqual(splitRoles("Android Developer, android developer"), ["Android Developer"]);
@@ -202,7 +208,12 @@ test("a role field with several roles counts each of them", () => {
   }
   const rows = roleRows(
     [
-      { ...references[0]!, role: "Fullstack Developer / AI Developer", start: "2024-01", end: "2024-12" },
+      {
+        ...references[0]!,
+        role: "Fullstack Developer / AI Developer",
+        start: "2024-01",
+        end: "2024-12",
+      },
       { ...references[0]!, role: "AI Developer", start: "2025-01", end: "2025-12" },
     ],
     "2026-12",

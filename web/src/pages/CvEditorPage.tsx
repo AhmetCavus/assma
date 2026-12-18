@@ -4,6 +4,8 @@ import {
   CV_LAYOUTS,
   CV_THEME_IDS,
   CV_THEMES,
+  cvHeaderSchema,
+  withCvHeader,
   cssColor,
   PHOTO_SHAPES,
   type CvDesign,
@@ -41,6 +43,9 @@ import {
   translateDocument,
   type CvDocument,
 } from "../lib/cvDocument";
+import { ActionContent, PageActions } from "../components/PageActions";
+import { CvHeaderFields, headerChanges } from "../components/CvHeaderSection";
+import { fieldErrors } from "./ExperiencePage";
 import { Markdown } from "../components/Markdown";
 import { EvidencePanel } from "../components/Assessment";
 import { SavedCvs } from "../components/SavedCvs";
@@ -206,7 +211,7 @@ export function CvEditorPage({
   const skills = draft.skills ?? recommended;
   const photo = experience.images.find((image) => image.id === draft.imageId)?.dataUrl ?? null;
   const original = cvDocument({
-    profile: experience.profile,
+    profile: withCvHeader(experience.profile, draft.header),
     summary: draft.summary,
     references: selected,
     allReferences: references,
@@ -218,6 +223,11 @@ export function CvEditorPage({
     design: draft.design,
   });
   const sourceTexts = documentTexts(original);
+  const saveLabel = project ? text.save : text.library.save;
+  const headerCheck = draft.header ? cvHeaderSchema.safeParse(draft.header) : null;
+  const headerErrors =
+    headerCheck && !headerCheck.success ? fieldErrors(headerCheck.error, copy.experience) : {};
+  const changedHeader = headerChanges(draft.header);
   const document = draft.translate ? translateDocument(original, translations.map) : original;
   const untranslated = sourceTexts.filter((source) => !translations.map[source]);
   const setDesign = (change: Partial<CvDesign>) =>
@@ -382,6 +392,10 @@ export function CvEditorPage({
 
   async function save(): Promise<boolean> {
     setError("");
+    if (Object.keys(headerErrors).length > 0) {
+      setError(text.headerInvalid);
+      return false;
+    }
     if (target.kind === "saved" && !name.trim()) {
       setNameProblem(text.library.nameRequired);
       window.document.getElementById("cv-name")?.focus();
@@ -480,6 +494,28 @@ export function CvEditorPage({
         </p>
       )}
       {!experience.profile.name && <p className="alert">{text.missingProfile}</p>}
+      <PageActions label={copy.common.actions}>
+        <button
+          type="button"
+          className="button"
+          onClick={() => void save()}
+          disabled={busy || !dirty}
+          title={saveLabel}
+        >
+          <ActionContent icon="save" label={busy ? copy.common.working : saveLabel} keepLabel />
+        </button>
+        {project && (
+          <button
+            type="button"
+            className="pill secondary"
+            onClick={() => void apply()}
+            disabled={busy}
+            title={text.applyWithCv}
+          >
+            <ActionContent icon="send" label={text.applyWithCv} />
+          </button>
+        )}
+      </PageActions>
       <div className="cv-grid">
         <section className="card" aria-labelledby="cv-content-title">
           <h2 id="cv-content-title">{text.contentTitle}</h2>
@@ -527,6 +563,21 @@ export function CvEditorPage({
               </label>
             </div>
           )}
+
+          <CvSection
+            id="header"
+            title={text.headerTitle}
+            meta={changedHeader > 0 ? text.headerChanged(changedHeader) : text.headerFromProfile}
+          >
+            <CvHeaderFields
+              header={draft.header}
+              profile={experience.profile}
+              errors={headerErrors}
+              text={text}
+              labels={copy.experience}
+              onChange={(header) => setDraft((current) => ({ ...current, header }))}
+            />
+          </CvSection>
 
           <h3 className="section-title">{text.designTitle}</h3>
           <div className="design-grid">
@@ -980,26 +1031,6 @@ export function CvEditorPage({
               )}
             </CvSection>
           )}
-          <div className="form-actions">
-            <button
-              type="button"
-              className="button"
-              onClick={() => void save()}
-              disabled={busy || !dirty}
-            >
-              {busy ? copy.common.working : project ? text.save : text.library.save}
-            </button>
-            {project && (
-              <button
-                type="button"
-                className="pill secondary"
-                onClick={() => void apply()}
-                disabled={busy}
-              >
-                {text.applyWithCv}
-              </button>
-            )}
-          </div>
         </section>
         <section className="card" aria-labelledby="preview-title">
           <div className="preview-head">
@@ -1291,7 +1322,16 @@ function useFramedPhoto(cv: CvDocument): string | null {
 }
 
 /** Layouts that show the skill matrix as a two-column grid. */
-const GRID_MATRIX: readonly CvDesign["layout"][] = ["modern", "banner", "minimal", "margin"];
+const GRID_MATRIX: readonly CvDesign["layout"][] = [
+  "modern",
+  "banner",
+  "minimal",
+  "margin",
+  "timeline",
+  "compact",
+  "centered",
+  "stripe",
+];
 
 /** The same layouts as the PDF, scaled to the preview column. */
 function CvPreview({ cv }: { cv: CvDocument }) {
@@ -1309,7 +1349,9 @@ function CvPreview({ cv }: { cv: CvDocument }) {
   } as CSSProperties;
   const longest = Math.max(...cv.matrix.map((row) => row.years), 1);
   const share = (years: number) => `${Math.max(4, (years / longest) * 100)}%`;
-  const dated = layout === "classic";
+  // Periods in a column on the left; languages on one line.
+  const dated = layout === "classic" || layout === "timeline";
+  const languageLine = layout === "classic" || layout === "compact";
 
   const identity = (
     <div className="cv-identity">
@@ -1456,7 +1498,7 @@ function CvPreview({ cv }: { cv: CvDocument }) {
   );
   const languages =
     cv.languages.length > 0 &&
-    (dated ? (
+    (languageLine ? (
       <section>
         <h4>{cv.labels.languages}</h4>
         <p>{cv.languages.map((entry) => `${entry.name} – ${entry.level}`).join(" · ")}</p>
@@ -1616,6 +1658,59 @@ function CvPreview({ cv }: { cv: CvDocument }) {
           {languages}
           {certificates}
           {hobbies}
+        </div>
+      </article>
+    );
+  }
+  if (
+    layout === "timeline" ||
+    layout === "compact" ||
+    layout === "stripe" ||
+    layout === "centered"
+  ) {
+    return (
+      <article className={`cv-sheet layout-${layout}`} style={style}>
+        <header className="cv-head">
+          <div>
+            {identity}
+            {contactLine}
+          </div>
+          {image}
+        </header>
+        <div className="cv-main">
+          {summary}
+          {matrixBars}
+          {roles}
+          {projects}
+          {education}
+          {languages}
+          {certificates}
+          {hobbies}
+        </div>
+      </article>
+    );
+  }
+  if (layout === "cards") {
+    return (
+      <article className="cv-sheet layout-cards" style={style}>
+        <header className="cv-head">
+          <div>
+            {identity}
+            {contactLine}
+          </div>
+          {image}
+        </header>
+        <div className="cv-main">{summary}</div>
+        <div className="cv-columns">
+          <div className="cv-main">{projects}</div>
+          <aside className="cv-aside">
+            {matrixBars}
+            {roles}
+            {education}
+            {languages}
+            {certificates}
+            {hobbies}
+          </aside>
         </div>
       </article>
     );
