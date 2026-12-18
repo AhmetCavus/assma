@@ -4,6 +4,7 @@ import {
   CV_LAYOUTS,
   CV_THEME_IDS,
   CV_THEMES,
+  cvHeaderSchema,
   withCvHeader,
   cssColor,
   PHOTO_SHAPES,
@@ -42,6 +43,9 @@ import {
   translateDocument,
   type CvDocument,
 } from "../lib/cvDocument";
+import { ActionContent, PageActions } from "../components/PageActions";
+import { CvHeaderFields, headerChanges } from "../components/CvHeaderSection";
+import { fieldErrors } from "./ExperiencePage";
 import { Markdown } from "../components/Markdown";
 import { EvidencePanel } from "../components/Assessment";
 import { SavedCvs } from "../components/SavedCvs";
@@ -219,6 +223,11 @@ export function CvEditorPage({
     design: draft.design,
   });
   const sourceTexts = documentTexts(original);
+  const saveLabel = project ? text.save : text.library.save;
+  const headerCheck = draft.header ? cvHeaderSchema.safeParse(draft.header) : null;
+  const headerErrors =
+    headerCheck && !headerCheck.success ? fieldErrors(headerCheck.error, copy.experience) : {};
+  const changedHeader = headerChanges(draft.header);
   const document = draft.translate ? translateDocument(original, translations.map) : original;
   const untranslated = sourceTexts.filter((source) => !translations.map[source]);
   const setDesign = (change: Partial<CvDesign>) =>
@@ -383,6 +392,10 @@ export function CvEditorPage({
 
   async function save(): Promise<boolean> {
     setError("");
+    if (Object.keys(headerErrors).length > 0) {
+      setError(text.headerInvalid);
+      return false;
+    }
     if (target.kind === "saved" && !name.trim()) {
       setNameProblem(text.library.nameRequired);
       window.document.getElementById("cv-name")?.focus();
@@ -481,6 +494,28 @@ export function CvEditorPage({
         </p>
       )}
       {!experience.profile.name && <p className="alert">{text.missingProfile}</p>}
+      <PageActions label={copy.common.actions}>
+        <button
+          type="button"
+          className="button"
+          onClick={() => void save()}
+          disabled={busy || !dirty}
+          title={saveLabel}
+        >
+          <ActionContent icon="save" label={busy ? copy.common.working : saveLabel} keepLabel />
+        </button>
+        {project && (
+          <button
+            type="button"
+            className="pill secondary"
+            onClick={() => void apply()}
+            disabled={busy}
+            title={text.applyWithCv}
+          >
+            <ActionContent icon="send" label={text.applyWithCv} />
+          </button>
+        )}
+      </PageActions>
       <div className="cv-grid">
         <section className="card" aria-labelledby="cv-content-title">
           <h2 id="cv-content-title">{text.contentTitle}</h2>
@@ -528,6 +563,21 @@ export function CvEditorPage({
               </label>
             </div>
           )}
+
+          <CvSection
+            id="header"
+            title={text.headerTitle}
+            meta={changedHeader > 0 ? text.headerChanged(changedHeader) : text.headerFromProfile}
+          >
+            <CvHeaderFields
+              header={draft.header}
+              profile={experience.profile}
+              errors={headerErrors}
+              text={text}
+              labels={copy.experience}
+              onChange={(header) => setDraft((current) => ({ ...current, header }))}
+            />
+          </CvSection>
 
           <h3 className="section-title">{text.designTitle}</h3>
           <div className="design-grid">
@@ -981,26 +1031,6 @@ export function CvEditorPage({
               )}
             </CvSection>
           )}
-          <div className="form-actions">
-            <button
-              type="button"
-              className="button"
-              onClick={() => void save()}
-              disabled={busy || !dirty}
-            >
-              {busy ? copy.common.working : project ? text.save : text.library.save}
-            </button>
-            {project && (
-              <button
-                type="button"
-                className="pill secondary"
-                onClick={() => void apply()}
-                disabled={busy}
-              >
-                {text.applyWithCv}
-              </button>
-            )}
-          </div>
         </section>
         <section className="card" aria-labelledby="preview-title">
           <div className="preview-head">

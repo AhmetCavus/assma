@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../components/Icon";
+import { ActionContent, PageActions } from "../components/PageActions";
 import {
   COMPENSATION_UNITS,
   CONTRACT_TYPES,
@@ -645,6 +646,8 @@ export function ProjectEditorPage({
 
   const reading = running !== null;
   const manual = !editing && mode === "manual";
+  const saveLabel = editing && !processing ? text.saveChanges : text.saveAndAssess;
+  const archiveLabel = project?.archived ? copy.projects.restore : copy.projects.toArchive;
 
   return (
     <div className="page wide">
@@ -681,7 +684,47 @@ export function ProjectEditorPage({
           {error}
         </p>
       )}
+      <PageActions label={copy.common.actions}>
+        <button
+          type="submit"
+          form="project-form"
+          className="button"
+          disabled={busy || reading}
+          title={saveLabel}
+        >
+          <ActionContent icon="save" label={busy ? copy.common.working : saveLabel} keepLabel />
+        </button>
+        <a
+          className="pill"
+          href="/projects"
+          onClick={linkHandler("/projects")}
+          title={text.toOverview}
+        >
+          <ActionContent icon="arrow-left" label={text.toOverview} />
+        </a>
+        {project && (
+          <>
+            <button
+              type="button"
+              className="pill tertiary"
+              onClick={() => void toggleArchive()}
+              title={archiveLabel}
+            >
+              <ActionContent icon={project.archived ? "restore" : "archive"} label={archiveLabel} />
+            </button>
+            <button
+              type="button"
+              className="button destructive soft compact"
+              onClick={() => void remove()}
+              title={copy.projects.delete}
+            >
+              <ActionContent icon="trash" label={copy.projects.delete} />
+            </button>
+          </>
+        )}
+      </PageActions>
       <form
+        id="project-form"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -842,33 +885,6 @@ export function ProjectEditorPage({
               )}
             </div>
           </section>
-        </div>
-        <div className="form-actions page-actions">
-          <button className="button" disabled={busy || reading}>
-            {busy
-              ? copy.common.working
-              : editing && !processing
-                ? text.saveChanges
-                : text.saveAndAssess}
-          </button>
-          <a className="pill" href="/projects" onClick={linkHandler("/projects")}>
-            {text.toOverview}
-          </a>
-          {project && (
-            <>
-              <button type="button" className="pill tertiary" onClick={() => void toggleArchive()}>
-                {project.archived ? copy.projects.restore : copy.projects.toArchive}
-              </button>
-              <button
-                type="button"
-                className="button destructive soft compact push-right"
-                onClick={() => void remove()}
-              >
-                <Icon name="trash" size={16} />
-                {copy.projects.delete}
-              </button>
-            </>
-          )}
         </div>
       </form>
     </div>

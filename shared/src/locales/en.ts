@@ -1,6 +1,7 @@
 /** Every visible English text. `de.ts` must have exactly the same keys (a test enforces it). */
 export const en = {
   common: {
+    actions: "Actions",
     language: "Language",
     theme: "Theme",
     themeLight: "Light",
@@ -1219,6 +1220,14 @@ export const en = {
     yearsColumn: "Years",
     projectsColumn: "Projects",
     lastColumn: "Last used",
+    headerTitle: "Header",
+    headerHint:
+      "Name, job title and contact details for this CV only. Empty fields use your profile; your profile stays unchanged.",
+    headerFromProfile: "From profile",
+    headerChanged: (count: number) => (count === 1 ? "1 change" : `${count} changes`),
+    showOnCv: "Show on CV",
+    resetHeader: "Reset to profile",
+    headerInvalid: "Please correct the header fields first.",
     designTitle: "Design",
     languageLabel: "CV language",
     languageNames: { de: "German", en: "English" },

@@ -105,6 +105,17 @@ export function draftOf(cv: CvDraft, experience: Experience): Draft {
   };
 }
 
+/** A header that changes nothing: every field follows the profile, every line shows. */
+export const PROFILE_HEADER: CvHeader = {
+  name: "",
+  headline: "",
+  email: "",
+  phone: "",
+  address: "",
+  website: "",
+  hidden: [],
+};
+
 /** A header that changes nothing: no field filled, no line hidden. */
 export function emptyHeader(header: CvHeader | null): boolean {
   return (

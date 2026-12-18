@@ -6385,3 +6385,58 @@ kbd {
 .project-link a:not(.link) {
   color: var(--accent);
 }
+
+/* Editor actions: top right above the cards, in view while the form scrolls. */
+.page-actions-bar {
+  position: sticky;
+  top: 12px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 16px auto;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 8%);
+}
+
+.page-actions-bar :is(.button, .pill) {
+  gap: 8px;
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .page-actions-bar .action-label.collapsible {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .page-actions-bar :is(.button, .pill):has(.collapsible) {
+    padding-inline: 12px;
+  }
+}
+
+.cv-header-fields {
+  display: grid;
+  gap: 12px;
+}
+
+.cv-header-fields > .pill {
+  justify-self: start;
+}
+
+.cv-header-field {
+  display: grid;
+  gap: 4px;
+}
