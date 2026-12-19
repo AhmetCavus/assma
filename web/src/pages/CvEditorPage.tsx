@@ -210,8 +210,11 @@ export function CvEditorPage({
   const recommended = defaultSkills(rows, need);
   const skills = draft.skills ?? recommended;
   const photo = experience.images.find((image) => image.id === draft.imageId)?.dataUrl ?? null;
+  // The server trims the header, so the preview and the PDF use the same trimmed value.
+  const headerCheck = draft.header ? cvHeaderSchema.safeParse(draft.header) : null;
+  const header = headerCheck?.success ? headerCheck.data : draft.header;
   const original = cvDocument({
-    profile: withCvHeader(experience.profile, draft.header),
+    profile: withCvHeader(experience.profile, header),
     summary: draft.summary,
     references: selected,
     allReferences: references,
@@ -224,7 +227,6 @@ export function CvEditorPage({
   });
   const sourceTexts = documentTexts(original);
   const saveLabel = project ? text.save : text.library.save;
-  const headerCheck = draft.header ? cvHeaderSchema.safeParse(draft.header) : null;
   const headerErrors =
     headerCheck && !headerCheck.success ? fieldErrors(headerCheck.error, copy.experience) : {};
   const changedHeader = headerChanges(draft.header);
@@ -401,15 +403,16 @@ export function CvEditorPage({
       window.document.getElementById("cv-name")?.focus();
       return false;
     }
+    const cv = { ...draft, header };
     setBusy(true);
     try {
       if (target.kind === "project") {
-        const updated = await api.saveCv(target.id, draft);
+        const updated = await api.saveCv(target.id, cv);
         setProject(updated);
         setStatus(text.saved);
         projectsChanged();
       } else {
-        const input = { name: name.trim(), cv: draft };
+        const input = { name: name.trim(), cv };
         const stored = savedCv
           ? await api.updateSavedCv(savedCv.id, input)
           : await api.createSavedCv(input);
@@ -420,7 +423,8 @@ export function CvEditorPage({
           navigate(`/cv/${stored.id}`, { replace: true });
         }
       }
-      setSaved(draft);
+      setDraft(cv);
+      setSaved(cv);
       return true;
     } catch (failure) {
       const code = toApiError(failure).code;
