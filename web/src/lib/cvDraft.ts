@@ -2,6 +2,7 @@ import {
   DEFAULT_CV_DESIGN,
   defaultSkills,
   FIT_LIMITS,
+  withCvHeader,
   skillRows,
   supportingReferences,
   technicalFit,
@@ -10,6 +11,7 @@ import {
   type CvDraft,
   type CvRole,
   type CvDesign,
+  type CvHeader,
   type CvLanguage,
   type Experience,
   type Locale,
@@ -41,6 +43,8 @@ export type Draft = {
   /** Show the content translated into the CV language. */
   translate: boolean;
   design: CvDesign;
+  /** This CV's own name, job title and contact lines; null shows the profile's. */
+  header: CvHeader | null;
 };
 
 /** What a CV is fitted to: a project's stack and requirements, or nothing (a general CV). */
@@ -57,6 +61,7 @@ export const EMPTY_DRAFT: Draft = {
   language: null,
   translate: false,
   design: DEFAULT_CV_DESIGN,
+  header: null,
 };
 
 /** References the assessment cites for existing competencies, most cited first. */
@@ -96,7 +101,33 @@ export function draftOf(cv: CvDraft, experience: Experience): Draft {
     language: cv.language,
     translate: cv.translate,
     design: cv.design,
+    header: cv.header,
   };
+}
+
+/** A header that changes nothing: every field follows the profile, every line shows. */
+export const PROFILE_HEADER: CvHeader = {
+  name: "",
+  headline: "",
+  email: "",
+  phone: "",
+  address: "",
+  website: "",
+  hidden: [],
+};
+
+/** A header that changes nothing: no field filled, no line hidden. */
+export function emptyHeader(header: CvHeader | null): boolean {
+  return (
+    !header ||
+    (header.hidden.length === 0 &&
+      !header.name &&
+      !header.headline &&
+      !header.email &&
+      !header.phone &&
+      !header.address &&
+      !header.website)
+  );
 }
 
 /** Whether two drafts produce the same CV, whatever order their keys were stored in. */
@@ -114,6 +145,7 @@ export function sameDraft(a: Draft, b: Draft): boolean {
       draft.design.theme,
       draft.design.layout,
       draft.design.photoShape,
+      emptyHeader(draft.header) ? null : draft.header,
     ]);
   return comparable(a) === comparable(b);
 }
@@ -157,6 +189,7 @@ export function initialDraft(project: Project, experience: Experience): Draft {
     language: null,
     translate: false,
     design: DEFAULT_CV_DESIGN,
+    header: null,
   };
 }
 
@@ -198,6 +231,7 @@ function resolveChoice(
     language: draft.language ?? locale,
     translate: draft.translate,
     design: draft.design,
+    header: emptyHeader(draft.header) ? null : draft.header,
     translations: {},
   };
 }
@@ -205,7 +239,7 @@ function resolveChoice(
 export function documentOf(experience: Experience, choice: CvChoice): CvDocument {
   const byId = new Map(experience.references.map((reference) => [reference.id, reference]));
   const document = cvDocument({
-    profile: experience.profile,
+    profile: withCvHeader(experience.profile, choice.header),
     summary: choice.summary,
     references: choice.referenceIds.flatMap((id) => {
       const reference = byId.get(id);
@@ -225,7 +259,7 @@ export function documentOf(experience: Experience, choice: CvChoice): CvDocument
 /** The CV exactly as it was frozen in an application. */
 export function documentOfSnapshot(snapshot: Snapshot): CvDocument {
   const document = cvDocument({
-    profile: snapshot.profile,
+    profile: withCvHeader(snapshot.profile, snapshot.cv.header),
     summary: snapshot.cv.summary,
     references: snapshot.references,
     allReferences: snapshot.allReferences,

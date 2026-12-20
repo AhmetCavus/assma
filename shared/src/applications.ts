@@ -2,7 +2,11 @@ import { z } from "zod";
 import { identifier } from "./account.js";
 import { CV_LANGUAGES, cvDesignSchema } from "./cvDesign.js";
 import { assessmentSummarySchema } from "./assessmentView.js";
-import { experienceProfileSchema, experienceReferenceSchema } from "./experience.js";
+import {
+  cvHeaderSchema,
+  experienceProfileSchema,
+  experienceReferenceSchema,
+} from "./experience.js";
 import { cvDraftSchema, FIT_LIMITS, fitSchema } from "./fit.js";
 import { projectStatusSchema, type ProjectStatus } from "./projects.js";
 import { translationMapSchema } from "./translations.js";
@@ -133,6 +137,8 @@ export const snapshotSchema = z.object({
       .default(null),
     language: z.enum(CV_LANGUAGES),
     design: cvDesignSchema,
+    /** The CV's own header as submitted; null (and older snapshots) show the profile's. */
+    header: cvHeaderSchema.nullable().default(null),
     /** The photo as a data URL, or null for none. */
     photo: z.string().nullable(),
     /** Translated content by source text; empty for a CV in its original wording. */

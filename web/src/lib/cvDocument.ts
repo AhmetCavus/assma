@@ -512,6 +512,15 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
   ]);
   type Font = typeof regular;
 
+  /**
+   * While measuring (the cards layout sizes a card before drawing its background), drawing
+   * goes to a page that keeps nothing, so the same code can run twice.
+   */
+  let measuring = false;
+  const nowhere = new Proxy({}, { get: () => () => undefined }) as ReturnType<typeof pdf.addPage>;
+  /** Text and spacing of the compact layout are this much smaller. */
+  const K = layout === "compact" ? 0.88 : 1;
+
   /** Makes a rectangle of a page open `url` when clicked. */
   const linkArea = (
     target: ReturnType<typeof pdf.addPage>,
@@ -521,6 +530,9 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
     height: number,
     url: string,
   ) => {
+    if (measuring) {
+      return;
+    }
     const annotation = pdf.context.register(
       pdf.context.obj({
         Type: "Annot",
@@ -572,7 +584,12 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
   /** Height of the banner, known once its content is measured. */
   let bannerHeight = 0;
   const pages: ReturnType<typeof pdf.addPage>[] = [];
+  /** Width of the colour stripe of the stripe layout. */
+  const EDGE = 20;
   const page = (index: number) => {
+    if (measuring) {
+      return nowhere;
+    }
     while (pages.length <= index) {
       const added = pdf.addPage([WIDTH, HEIGHT]);
       const number = pages.length;
@@ -594,6 +611,8 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
         });
       } else if (layout === "columns") {
         added.drawRectangle({ x: 0, y: 0, width: STRIPE, height: HEIGHT, color: color(P.panel) });
+      } else if (layout === "stripe") {
+        added.drawRectangle({ x: 0, y: 0, width: EDGE, height: HEIGHT, color: color(P.panel) });
       } else if (layout === "sidebarRight") {
         added.drawRectangle({
           x: WIDTH - SIDEBAR,
@@ -633,6 +652,9 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
     soft: { text: P.ink, muted: P.sub, track: WHITE, strong: P.accent },
   };
 
+  /** Fill of tags and code spans: white on the light tint, the tint on white paper. */
+  const chip = (flow: { kind: Tone }) => (flow.kind === "soft" ? WHITE : P.tint);
+
   /** A column that writes top to bottom and continues on the next page when full. */
   class Flow {
     page = 0;
@@ -671,8 +693,8 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
       } = {},
     ) {
       const font = settings.font ?? regular;
-      const size = settings.size ?? 9.5;
-      const leading = size * (settings.leading ?? 1.42);
+      const size = (settings.size ?? 9.5) * K;
+      const leading = size * (settings.leading ?? 1.42) * (K < 1 ? 0.95 : 1);
       const indent = settings.indent ?? 0;
       for (const line of wrap(value, font, size, this.width - indent)) {
         const target = this.ensure(leading);
@@ -702,7 +724,7 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
         rightColor?: Rgb;
       },
     ) {
-      const size = settings.size ?? 9.4;
+      const size = (settings.size ?? 9.4) * K;
       const leftFont = settings.leftFont ?? regular;
       const rightFont = settings.rightFont ?? semibold;
       const label = clean(right);
@@ -733,7 +755,7 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
       });
     }
     space(amount: number) {
-      this.y -= amount;
+      this.y -= amount * (K < 1 ? 0.7 : 1);
     }
     /**
      * Markdown text (see `parseMarkdown`): paragraphs and lists, with bold, italic, code and
@@ -749,8 +771,8 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
         leading?: number;
       } = {},
     ) {
-      const size = settings.size ?? 9.5;
-      const lineHeight = size * (settings.leading ?? 1.42);
+      const size = (settings.size ?? 9.5) * K;
+      const lineHeight = size * (settings.leading ?? 1.42) * (K < 1 ? 0.95 : 1);
       const indent = settings.indent ?? 0;
       const ink = settings.color ?? this.colors.text;
       const fontOf = (inline: MarkdownInline) =>
@@ -841,7 +863,7 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
                 y: this.y + size * 0.02,
                 width: word.width,
                 height: size * 1.12,
-                color: color(P.tint),
+                color: color(chip(this)),
               });
             }
             target.drawText(word.text, {
@@ -922,6 +944,48 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
       const barY = flow.y - 9 - (lines.length - 1) * 11 - 7;
       target.drawRectangle({ x: MARGIN, y: barY, width: 22, height: 1.6, color: color(P.accent) });
       marginFloor = { page: flow.page, y: barY - 8 };
+      return;
+    }
+    if (layout === "centered") {
+      flow.space(20);
+      flow.ensure(keep);
+      flow.text(label.toUpperCase(), {
+        font: bold,
+        size: 9.5,
+        color: P.accent,
+        gap: 3,
+        align: "center",
+      });
+      page(flow.page).drawRectangle({
+        x: flow.x + (flow.width - 34) / 2,
+        y: flow.y + 0.6,
+        width: 34,
+        height: 1.8,
+        color: color(P.accent),
+      });
+      flow.space(10);
+      return;
+    }
+    if (layout === "stripe" && flow.kind === "paper") {
+      flow.space(18);
+      flow.ensure(keep);
+      flow.text(label.toUpperCase(), { font: bold, size: 9.5, color: P.accent, gap: 3 });
+      // A tab from the stripe to the heading.
+      page(flow.page).drawRectangle({
+        x: EDGE,
+        y: flow.y + 7,
+        width: flow.x - EDGE - 8,
+        height: 2.4,
+        color: color(P.accent),
+      });
+      page(flow.page).drawRectangle({
+        x: flow.x,
+        y: flow.y + 1,
+        width: flow.width,
+        height: 0.8,
+        color: color(P.line),
+      });
+      flow.space(8);
       return;
     }
     if (layout === "minimal") {
@@ -1024,7 +1088,7 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
     const columnWidth = (flow.width - gap) / 2;
     for (let index = 0; index < cv.matrix.length; index += 2) {
       const target = flow.ensure(26);
-      flow.y -= 14;
+      flow.y -= 14 * K;
       for (const [offset, row] of [cv.matrix[index], cv.matrix[index + 1]].entries()) {
         if (!row) {
           continue;
@@ -1048,7 +1112,7 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
         });
         bar(flow, x, flow.y - 3, columnWidth, row.years / longest);
       }
-      flow.y -= 10;
+      flow.y -= 10 * K;
     }
   };
 
@@ -1130,34 +1194,41 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
     }
   };
 
-  /** Project history; `dates` puts the period in a column on the left (classic style). */
-  const projects = (flow: Flow, dates = false) => {
+  /** Distance of the timeline's line from the left edge of the column. */
+  const TIMELINE_LINE = 82;
+  /**
+   * Project history. `dot`: a dot and line beside each entry; `dates`: the period in a column
+   * on the left (classic); `timeline`: dates on the left, then a line with dots; `card`: each
+   * entry on a tinted card.
+   */
+  const projects = (flow: Flow, mode: "dot" | "dates" | "timeline" | "card" = "dot") => {
     if (cv.references.length === 0) {
       return;
     }
     heading(flow, cv.labels.projects, 120);
-    const indent = dates ? 92 : 14;
-    for (const reference of cv.references) {
+    const indent = { dot: 14, dates: 92, timeline: 96, card: 0 }[mode];
+    const dated = mode === "dates" || mode === "timeline";
+    const entry = (flow: Flow, reference: CvDocument["references"][number], last: boolean) => {
       flow.space(6);
       const target = flow.ensure(60);
       const startY = flow.y;
       const startPage = flow.page;
       const period = clean(reference.period);
-      const periodWidth = semibold.widthOfTextAtSize(period, 8.6);
-      const titleWidth = flow.width - indent - (dates ? 0 : periodWidth + 12);
-      const title = wrap(reference.organization, bold, 11.2, titleWidth);
-      flow.y -= 11.2 * 1.3;
+      const periodWidth = semibold.widthOfTextAtSize(period, 8.6 * K);
+      const titleWidth = flow.width - indent - (dated ? 0 : periodWidth + 12);
+      const title = wrap(reference.organization, bold, 11.2 * K, titleWidth);
+      flow.y -= 11.2 * K * 1.3;
       target.drawText(title[0] ?? "", {
         x: flow.x + indent,
         y: flow.y + 3,
-        size: 11.2,
+        size: 11.2 * K,
         font: bold,
         color: color(P.ink),
       });
       target.drawText(period, {
-        x: dates ? flow.x : flow.x + flow.width - periodWidth,
+        x: dated ? flow.x : flow.x + flow.width - periodWidth,
         y: flow.y + 4,
-        size: 8.6,
+        size: 8.6 * K,
         font: semibold,
         color: color(P.accent),
       });
@@ -1211,14 +1282,14 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
         const size = 7.6;
         let x = flow.x + indent;
         flow.ensure(16);
-        flow.y -= 14;
+        flow.y -= 14 * K;
         for (const skill of reference.skills) {
           const label = clean(skill);
           const tagWidth = semibold.widthOfTextAtSize(label, size) + 10;
           if (x + tagWidth > flow.x + flow.width) {
             x = flow.x + indent;
             flow.ensure(16);
-            flow.y -= 15;
+            flow.y -= 15 * K;
           }
           const tagPage = page(flow.page);
           tagPage.drawRectangle({
@@ -1226,7 +1297,7 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
             y: flow.y,
             width: tagWidth,
             height: 12,
-            color: color(P.tint),
+            color: color(chip(flow)),
           });
           tagPage.drawText(label, {
             x: x + 5,
@@ -1239,24 +1310,96 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
         }
         flow.space(4);
       }
-      if (!dates) {
-        // Timeline: a dot at the entry and a line down its left edge on the entry's first page.
-        page(startPage).drawCircle({
-          x: flow.x + 3,
-          y: startY - 11,
-          size: 3.2,
-          color: color(P.accent),
-        });
-        if (startPage === flow.page) {
-          page(startPage).drawLine({
-            start: { x: flow.x + 3, y: startY - 16 },
-            end: { x: flow.x + 3, y: flow.y + 2 },
-            thickness: 0.8,
-            color: color(P.line),
+      if (mode === "dot" || mode === "timeline") {
+        // A dot at the entry and a line down to the next one; the timeline's line is the
+        // accent colour and runs between the dates and the text, across page breaks.
+        const x = mode === "timeline" ? flow.x + TIMELINE_LINE : flow.x + 3;
+        const line = mode === "timeline" ? P.accent : P.line;
+        const end = mode === "timeline" && !last ? flow.y - 6 : flow.y + 2;
+        page(startPage).drawCircle({ x, y: startY - 11, size: 3.2, color: color(P.accent) });
+        const segment = (target: number, top: number, bottom: number) =>
+          page(target).drawLine({
+            start: { x, y: top },
+            end: { x, y: bottom },
+            thickness: mode === "timeline" ? 1.2 : 0.8,
+            color: color(line),
           });
+        if (startPage === flow.page) {
+          segment(startPage, startY - 16, end);
+        } else if (mode === "timeline") {
+          segment(startPage, startY - 16, BOTTOM);
+          segment(flow.page, HEIGHT - TOP, end);
         }
       }
+    };
+    cv.references.forEach((reference, index) => {
+      const last = index === cv.references.length - 1;
+      if (mode === "card") {
+        flow.space(6);
+        card(flow, (inner) => entry(inner, reference, last));
+      } else {
+        entry(flow, reference, last);
+      }
+    });
+  };
+
+  /**
+   * Draws `content` on a tinted card with rounded corners. The content is measured first, so
+   * the card is drawn behind it; a card that runs onto the next page continues there.
+   */
+  const card = (flow: Flow, content: (inner: Flow) => void, pad = 10) => {
+    flow.ensure(70);
+    const inner = () => {
+      const result = new Flow(flow.x + pad, flow.width - 2 * pad, flow.y - pad + 4, "soft");
+      result.page = flow.page;
+      return result;
+    };
+    const measure = () => {
+      measuring = true;
+      const probe = inner();
+      try {
+        content(probe);
+      } finally {
+        measuring = false;
+      }
+      return { page: probe.page, y: probe.y - pad };
+    };
+    let end = measure();
+    // A card that would break but fits on a page of its own starts on the next page.
+    const height = (end.page - flow.page) * (HEIGHT - TOP - BOTTOM) + (flow.y - end.y);
+    if (end.page > flow.page && flow.y < HEIGHT - TOP && height < HEIGHT - TOP - BOTTOM - 20) {
+      flow.page += 1;
+      flow.y = HEIGHT - TOP;
+      end = measure();
     }
+    for (let index = flow.page; index <= end.page; index += 1) {
+      const top = index === flow.page ? flow.y : HEIGHT - TOP + pad;
+      const bottom = index === end.page ? end.y : BOTTOM - 8;
+      roundedBox(page(index), flow.x, bottom, flow.width, top - bottom, P.tint);
+    }
+    const real = inner();
+    content(real);
+    flow.page = real.page;
+    flow.y = real.y - pad;
+  };
+
+  const roundedBox = (
+    target: ReturnType<typeof pdf.addPage>,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    fill: Rgb,
+    radius = 6,
+  ) => {
+    const r = Math.min(radius, height / 2, width / 2);
+    const w = width;
+    const h = height;
+    target.drawSvgPath(
+      `M ${r} 0 H ${w - r} A ${r} ${r} 0 0 1 ${w} ${r} V ${h - r} A ${r} ${r} 0 0 1 ${w - r} ${h} ` +
+        `H ${r} A ${r} ${r} 0 0 1 0 ${h - r} V ${r} A ${r} ${r} 0 0 1 ${r} 0 Z`,
+      { x, y: y + height, color: color(fill), borderWidth: 0 },
+    );
   };
 
   const education = (flow: Flow, dates = false) => {
@@ -1495,7 +1638,7 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
     summary(full);
     matrixTable(full);
     roles(full);
-    projects(full, true);
+    projects(full, "dates");
     education(full, true);
     const languageLine = cv.languages
       .map((entry) => `${entry.name} – ${entry.level}`)
@@ -1627,6 +1770,130 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
     languages(aside);
     certificates(aside);
     hobbies(aside);
+  } else if (layout === "timeline" || layout === "compact" || layout === "stripe") {
+    // One column under a quiet header with the photo on the right: the timeline sets the
+    // projects on a dated line, compact sets everything smaller and closer, the stripe
+    // layout runs a colour stripe down every page.
+    page(0);
+    const compact = layout === "compact";
+    const left = layout === "stripe" ? EDGE + 30 : MARGIN;
+    const inner = WIDTH - left - MARGIN;
+    const photoSize = compact ? 72 : 96;
+    const head = new Flow(left, inner - (photo ? photoSize + 20 : 0), HEIGHT - TOP, "paper");
+    if (photo) {
+      drawPhoto(WIDTH - MARGIN - photoSize, HEIGHT - TOP, photoSize);
+    }
+    identity(head, compact ? 22 : 27);
+    if (contactLine) {
+      head.space(6);
+      head.text(contactLine, { size: 8.8, color: P.sub, leading: 1.5 });
+    }
+    const top = Math.min(head.y, photo ? HEIGHT - TOP - photoSize : head.y) - 6;
+    const full = new Flow(left, inner, top, "paper");
+    summary(full);
+    matrixGrid(full);
+    roles(full);
+    projects(full, layout === "timeline" ? "timeline" : "dot");
+    education(full, layout === "timeline");
+    if (compact) {
+      const languageLine = cv.languages
+        .map((entry) => `${entry.name} – ${entry.level}`)
+        .join("   ·   ");
+      if (languageLine) {
+        heading(full, cv.labels.languages);
+        full.text(languageLine, { size: 9.4 });
+      }
+    } else {
+      languages(full);
+    }
+    certificates(full);
+    hobbies(full);
+  } else if (layout === "centered") {
+    // Photo, name and contact centred on white, centred headings, then one column.
+    page(0);
+    const photoSize = 96;
+    const inner = WIDTH - 2 * MARGIN;
+    if (photo) {
+      drawPhoto((WIDTH - photoSize) / 2, HEIGHT - TOP + 8, photoSize);
+    }
+    const head = new Flow(MARGIN, inner, HEIGHT - TOP + 8 - (photo ? photoSize + 10 : 0), "paper");
+    head.text(cv.name || "CV", {
+      font: bold,
+      size: 27,
+      color: P.ink,
+      leading: 1.15,
+      gap: 2,
+      align: "center",
+    });
+    if (cv.headline) {
+      head.text(cv.headline, {
+        font: semibold,
+        size: 13,
+        color: P.accent,
+        gap: 4,
+        align: "center",
+      });
+    }
+    experiencePill(head, true);
+    if (contactLine) {
+      head.space(8);
+      head.text(contactLine, { size: 8.8, color: P.sub, leading: 1.5, align: "center" });
+    }
+    const full = new Flow(MARGIN, inner, head.y - 4, "paper");
+    summary(full);
+    matrixGrid(full);
+    roles(full);
+    projects(full);
+    education(full);
+    languages(full);
+    certificates(full);
+    hobbies(full);
+  } else if (layout === "cards") {
+    // Header as in the modern layout, then the profile, each project and each side section
+    // on tinted cards.
+    page(0);
+    const photoSize = 100;
+    const head = new Flow(
+      MARGIN,
+      WIDTH - 2 * MARGIN - (photo ? photoSize + 24 : 0),
+      HEIGHT - TOP,
+      "paper",
+    );
+    if (photo) {
+      drawPhoto(WIDTH - MARGIN - photoSize, HEIGHT - TOP, photoSize);
+    }
+    identity(head, 27);
+    if (contactLine) {
+      head.space(6);
+      head.text(contactLine, { size: 8.8, color: P.sub, leading: 1.5 });
+    }
+    const full = new Flow(
+      MARGIN,
+      WIDTH - 2 * MARGIN,
+      Math.min(head.y, photo ? HEIGHT - TOP - photoSize : head.y) - 14,
+      "paper",
+    );
+    if (cv.summary) {
+      card(full, (inner) => summary(inner));
+    }
+    const asideWidth = 168;
+    const gap = 18;
+    const main = new Flow(MARGIN, WIDTH - 2 * MARGIN - asideWidth - gap, 0, "paper").after(full);
+    const aside = new Flow(WIDTH - MARGIN - asideWidth, asideWidth, 0, "paper").after(full);
+    projects(main, "card");
+    for (const section of [matrixBars, roles, education, languages, certificates, hobbies]) {
+      const probe = new Flow(0, asideWidth, HEIGHT, "soft");
+      measuring = true;
+      try {
+        section(probe);
+      } finally {
+        measuring = false;
+      }
+      if (probe.y < HEIGHT) {
+        aside.space(10);
+        card(aside, (inner) => section(inner));
+      }
+    }
   } else {
     // Modern: header with the photo on the right, full-width profile and skill grid, then
     // two columns.

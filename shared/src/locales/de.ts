@@ -2,6 +2,7 @@ import type { Copy } from "./en.js";
 
 export const de: Copy = {
   common: {
+    actions: "Aktionen",
     language: "Sprache",
     theme: "Darstellung",
     themeLight: "Hell",
@@ -1235,6 +1236,14 @@ export const de: Copy = {
     yearsColumn: "Jahre",
     projectsColumn: "Projekte",
     lastColumn: "Zuletzt",
+    headerTitle: "Kopfbereich",
+    headerHint:
+      "Name, Berufsbezeichnung und Kontaktdaten nur für diesen Lebenslauf. Leere Felder übernehmen dein Profil; das Profil bleibt unverändert.",
+    headerFromProfile: "Aus dem Profil",
+    headerChanged: (count: number) => (count === 1 ? "1 Änderung" : `${count} Änderungen`),
+    showOnCv: "Im Lebenslauf zeigen",
+    resetHeader: "Auf Profil zurücksetzen",
+    headerInvalid: "Bitte korrigiere zuerst die Felder im Kopfbereich.",
     designTitle: "Gestaltung",
     languageLabel: "Sprache des CVs",
     languageNames: { de: "Deutsch", en: "Englisch" },
@@ -1251,6 +1260,11 @@ export const de: Copy = {
       terracotta: "Terrakotta",
       olive: "Oliv",
       mist: "Nebel",
+      rose: "Rosé",
+      lavender: "Lavendel",
+      mint: "Minze",
+      peach: "Pfirsich",
+      sky: "Himmel",
     },
     layoutLabel: "Layout",
     layouts: {
@@ -1264,6 +1278,11 @@ export const de: Copy = {
       minimal: "Minimal",
       margin: "Randspalte",
       columns: "Zwei Spalten",
+      timeline: "Zeitleiste",
+      compact: "Kompakt",
+      centered: "Zentriert",
+      cards: "Karten",
+      stripe: "Randstreifen",
     },
     shapeLabel: "Fotorahmen",
     shapes: {

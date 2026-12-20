@@ -176,6 +176,7 @@ export async function createApplication(account: Account, input: unknown): Promi
       roles: parsed.cv.roles,
       language: parsed.cv.language,
       design: parsed.cv.design,
+      header: parsed.cv.header,
       photo,
       translations: parsed.cv.translate ? parsed.cv.translations : {},
     },

@@ -153,6 +153,54 @@ export const profileInputSchema = z.object({
 });
 export type ProfileInput = z.input<typeof profileInputSchema>;
 
+/** Header lines of a CV that can be hidden; name and job title always show. */
+export const CV_CONTACT_LINES = ["email", "phone", "address", "website"] as const;
+export type CvContactLine = (typeof CV_CONTACT_LINES)[number];
+
+/**
+ * The header of one CV, overriding the profile. An empty field means "use the profile", so
+ * the CV follows later profile changes; the same rules as in the profile apply.
+ */
+export const cvHeaderSchema = profileInputSchema
+  .pick({ name: true, headline: true, email: true, phone: true, address: true, website: true })
+  .extend({
+    /** Contact lines left off this CV, even when the profile has them. */
+    hidden: z
+      .array(z.enum(CV_CONTACT_LINES))
+      .max(CV_CONTACT_LINES.length * 2)
+      .default([])
+      .transform((lines) => CV_CONTACT_LINES.filter((line) => lines.includes(line))),
+  });
+export type CvHeader = z.infer<typeof cvHeaderSchema>;
+
+/**
+ * The profile as one CV shows it: each filled header field replaces the profile's, and a
+ * hidden contact line is left empty. A hidden address also hides the location, which
+ * otherwise stands in for it.
+ */
+export function withCvHeader<T extends ProfileInputFields>(profile: T, header: CvHeader | null): T {
+  if (!header) {
+    return profile;
+  }
+  const hidden = new Set(header.hidden);
+  const pick = (field: keyof ProfileInputFields & keyof CvHeader) =>
+    hidden.has(field as CvContactLine) ? "" : header[field] || profile[field];
+  return {
+    ...profile,
+    name: pick("name"),
+    headline: pick("headline"),
+    email: pick("email"),
+    phone: pick("phone"),
+    address: pick("address"),
+    website: pick("website"),
+    location: hidden.has("address") ? "" : profile.location,
+  };
+}
+type ProfileInputFields = Pick<
+  z.infer<typeof profileInputSchema>,
+  "name" | "headline" | "email" | "phone" | "address" | "website" | "location"
+>;
+
 export const experienceProfileSchema = profileInputSchema.extend({
   /** Null until the freelancer saves the details for the first time. */
   updatedAt: z.string().datetime().nullable(),
