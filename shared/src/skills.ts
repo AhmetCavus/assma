@@ -115,7 +115,9 @@ export function splitRoles(role: string): string[] {
     .map((part) => part.trim().replace(/\s+/g, " "))
     .filter(Boolean);
   // The first spelling of a role named twice.
-  return parts.filter((part, index) => parts.findIndex((other) => keyOf(other) === keyOf(part)) === index);
+  return parts.filter(
+    (part, index) => parts.findIndex((other) => keyOf(other) === keyOf(part)) === index,
+  );
 }
 
 export function roleRows(
@@ -165,11 +167,6 @@ export function defaultSkills(
   return [...relevant, ...others].slice(0, limit).map((row) => row.name);
 }
 
-/** Skill names in alphabetical order, ignoring case and accents. */
-export function alphabetical<T extends { name: string }>(rows: readonly T[], locale = "de"): T[] {
-  return [...rows].sort((a, b) => a.name.localeCompare(b.name, locale, { sensitivity: "base" }));
-}
-
 /** The years the person set for a skill, whatever its spelling, or undefined. */
 export function yearsSetFor(skillYears: Readonly<Record<string, number>>, name: string) {
   const key = keyOf(name);
@@ -178,7 +175,7 @@ export function yearsSetFor(skillYears: Readonly<Record<string, number>>, name: 
 
 /**
  * The skill matrix of a CV: the chosen skills with the years the person set or the computed
- * ones, in alphabetical order.
+ * ones, most years first; equal years by most recent use, then by name.
  */
 export function cvMatrix(
   rows: readonly MatrixRow[],
@@ -187,13 +184,17 @@ export function cvMatrix(
   locale = "de",
 ): MatrixRow[] {
   const byName = new Map(rows.map((row) => [keyOf(row.name), row]));
-  return alphabetical(
-    skills.flatMap((name) => {
+  return skills
+    .flatMap((name) => {
       const row = byName.get(keyOf(name));
       return row ? [{ ...row, years: yearsSetFor(skillYears, row.name) ?? row.years }] : [];
-    }),
-    locale,
-  );
+    })
+    .sort(
+      (a, b) =>
+        b.years - a.years ||
+        b.lastYear - a.lastYear ||
+        a.name.localeCompare(b.name, locale, { sensitivity: "base" }),
+    );
 }
 
 /** How many roles a CV lists when the person has not chosen. */

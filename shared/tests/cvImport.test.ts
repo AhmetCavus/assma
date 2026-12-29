@@ -197,6 +197,11 @@ test("contact details, certificates and hobbies are read from the CV", () => {
   });
   assert.equal(profile.phone, "+49 170 1234567");
   assert.equal(profile.address, "Königsallee 1, 40212 Düsseldorf");
+  assert.equal(
+    normaliseSuggestions({ profile: { address: "Königsallee  1\r\n\n 40212 Düsseldorf" } }).profile
+      .address,
+    "Königsallee 1\n40212 Düsseldorf",
+  );
   assert.equal(profile.website, "https://linden.example");
   assert.deepEqual(profile.certificates, [
     { name: "AWS Solutions Architect", issuer: "Amazon", year: "2023" },

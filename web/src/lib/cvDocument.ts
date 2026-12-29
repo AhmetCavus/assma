@@ -1,4 +1,5 @@
 import {
+  addressInline,
   parseMarkdown,
   toMarkdown,
   type MarkdownBlock,
@@ -275,7 +276,7 @@ export function cvMarkdown(cv: CvDocument): string {
     lines.push(`**${md(subtitle)}**`, "");
   }
   for (const entry of cv.contact) {
-    lines.push(`${md(entry.value.replace(/\n/g, ", "))}  `);
+    lines.push(...entry.value.split("\n").map((line) => `${md(line)}  `));
   }
   if (cv.summary) {
     lines.push("", `## ${cv.labels.profile}`, "", md(cv.summary));
@@ -1537,7 +1538,7 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
     });
   };
 
-  const contactLine = cv.contact.map((entry) => entry.value.replace(/\n/g, ", ")).join("   ·   ");
+  const contactLine = cv.contact.map((entry) => addressInline(entry.value)).join("   ·   ");
 
   const photo = cv.photo
     ? await pdf.embedPng(
@@ -1627,7 +1628,7 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
     identity(head, 26);
     head.space(6);
     for (const entry of cv.contact) {
-      head.text(entry.value.replace(/\n/g, ", "), { size: 9, color: P.sub, leading: 1.4 });
+      head.text(entry.value, { size: 9, color: P.sub, leading: 1.4 });
     }
     const full = new Flow(
       MARGIN,
@@ -1911,7 +1912,7 @@ export async function cvPdf(cv: CvDocument): Promise<Uint8Array> {
     identity(head, 30);
     if (cv.contact.length > 0) {
       head.space(6);
-      head.text(cv.contact.map((entry) => entry.value.replace(/\n/g, ", ")).join("   ·   "), {
+      head.text(cv.contact.map((entry) => addressInline(entry.value)).join("   ·   "), {
         size: 8.8,
         color: P.sub,
         leading: 1.5,

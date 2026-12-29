@@ -11,8 +11,9 @@ import {
   type CvDesign,
   type CvLanguage,
   type CvRole,
-  alphabetical,
+  addressInline,
   DEFAULT_ROLE_COUNT,
+  cvMatrix,
   defaultSkills,
   FIT_LIMITS,
   formatYears,
@@ -316,7 +317,15 @@ export function CvEditorPage({
 
   // Years set by hand: at least one, at most the whole professional experience.
   const maxYears = Math.max(FIT_LIMITS.cvMinYears, totalYears(references));
-  const sortedRows = alphabetical(rows, locale);
+  // Ordered like the matrix, but by the saved years: a row must not move away while its slider
+  // is dragged.
+  const order = cvMatrix(
+    rows,
+    rows.map((row) => row.name),
+    saved?.skillYears ?? {},
+    locale,
+  ).map((row) => row.name);
+  const sortedRows = [...rows].sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
   const skillLimitReached = skills.length >= FIT_LIMITS.cvSkills;
 
   const setSkills = (next: string[]) => {
@@ -1545,7 +1554,7 @@ function CvPreview({ cv }: { cv: CvDocument }) {
   const image = photo && <img className="cv-photo" src={photo} alt="" />;
   const contactLine = cv.contact.length > 0 && (
     <p className="cv-muted cv-contact-line">
-      {cv.contact.map((entry) => entry.value.replace(/\n/g, ", ")).join("  ·  ")}
+      {cv.contact.map((entry) => addressInline(entry.value)).join("  ·  ")}
     </p>
   );
 
@@ -1603,7 +1612,7 @@ function CvPreview({ cv }: { cv: CvDocument }) {
             {identity}
             {cv.contact.map((entry) => (
               <p key={entry.kind} className="cv-muted cv-contact">
-                {entry.value.replace(/\n/g, ", ")}
+                {entry.value}
               </p>
             ))}
           </div>
@@ -1750,7 +1759,7 @@ function CvPreview({ cv }: { cv: CvDocument }) {
         <div>
           {identity}
           <p className="cv-muted cv-contact-line">
-            {cv.contact.map((entry) => entry.value.replace(/\n/g, ", ")).join("  ·  ")}
+            {cv.contact.map((entry) => addressInline(entry.value)).join("  ·  ")}
           </p>
         </div>
         {image}

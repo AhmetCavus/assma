@@ -10,12 +10,11 @@ import { PROFILE_HEADER } from "../lib/cvDraft";
 const FIELDS = ["name", "headline", "email", "phone", "address", "website"] as const;
 type HeaderField = (typeof FIELDS)[number];
 
-const INPUT: Record<HeaderField, { type: string; autoComplete: string }> = {
+const INPUT: Record<Exclude<HeaderField, "address">, { type: string; autoComplete: string }> = {
   name: { type: "text", autoComplete: "name" },
   headline: { type: "text", autoComplete: "organization-title" },
   email: { type: "email", autoComplete: "email" },
   phone: { type: "tel", autoComplete: "tel" },
-  address: { type: "text", autoComplete: "street-address" },
   website: { type: "url", autoComplete: "url" },
 };
 
@@ -61,20 +60,32 @@ export function CvHeaderFields({
             : null;
           const hidden = line !== null && current.hidden.includes(line);
           const error = errors[field];
+          const shared = {
+            value: current[field],
+            placeholder: profile[field],
+            disabled: hidden,
+            "aria-invalid": error ? true : undefined,
+            "aria-describedby": error ? `cv-header-${field}-error` : undefined,
+          };
           return (
             <div key={field} className="cv-header-field">
               <label>
                 {labels[field]}
-                <input
-                  type={INPUT[field].type}
-                  autoComplete={INPUT[field].autoComplete}
-                  value={current[field]}
-                  placeholder={profile[field]}
-                  disabled={hidden}
-                  onChange={(event) => set({ [field]: event.target.value })}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={error ? `cv-header-${field}-error` : undefined}
-                />
+                {field === "address" ? (
+                  <textarea
+                    {...shared}
+                    rows={3}
+                    autoComplete="street-address"
+                    onChange={(event) => set({ address: event.target.value })}
+                  />
+                ) : (
+                  <input
+                    {...shared}
+                    type={INPUT[field].type}
+                    autoComplete={INPUT[field].autoComplete}
+                    onChange={(event) => set({ [field]: event.target.value })}
+                  />
+                )}
               </label>
               {error && (
                 <span id={`cv-header-${field}-error`} className="field-error" role="alert">

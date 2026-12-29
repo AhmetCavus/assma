@@ -94,7 +94,7 @@ Rules:
 - profile.location: city or region only.
 - profile.email: the email address, or "".
 - profile.phone: the phone number as written, or "".
-- profile.address: the postal address in one line (street, postal code and city), or "".
+- profile.address: the postal address, with street and postal code + city on separate lines (\\n), or "".
 - profile.website: a personal website, portfolio or profile link, or "".
 - profile.certificates: certifications with issuer and year ("YYYY") where stated. Not degrees.
 - profile.languages: spoken languages with their level as written (for example "C1", "Muttersprache", "fluent").
