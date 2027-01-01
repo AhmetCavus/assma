@@ -38,7 +38,7 @@ The grape mark carries the same white four-point star as ellma's apple. On the l
 
 ![The experience fit: a score out of 10 and one finding per requirement with its supporting references](web/public/tour/fit.gif)
 
-**4. Tailor the CV.** assma starts the CV with the references that support this project, in the order that matters most. You choose the photo, the short profile, the skills and the references. The **skill matrix** counts real years per technology from your project periods (overlapping projects count once). Pick German or English, one of 16 colour themes (five of them pastel), 15 layouts and five photo frames, and give a CV its own job title or contact lines without touching your profile. Then export a PDF or Markdown, built in your browser.
+**4. Tailor the CV.** assma starts the CV with the references that support this project, in the order that matters most. You choose the photo, the short profile, the skills and the references. The **skill matrix** counts real years per technology from your project periods (overlapping projects count once) and starts with the skills you have used longest. Pick German or English, one of 16 colour themes (five of them pastel), 15 layouts and five photo frames, and give a CV its own job title or contact lines without touching your profile. Then export a PDF or Markdown, built in your browser.
 
 ![The tailored CV switching between layouts, colour themes and photo frames](web/public/tour/cv.gif)
 

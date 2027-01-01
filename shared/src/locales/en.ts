@@ -445,7 +445,7 @@ export const en = {
     summary: "Summary",
     phone: "Phone",
     address: "Address",
-    addressHint: "Street, postal code and city.",
+    addressHint: "Street, then postal code and city on a line of their own.",
     website: "Website or profile link",
     hobbies: "Hobbies and interests",
     hobbiesHint: "Separate with commas.",
@@ -1164,7 +1164,7 @@ export const en = {
     photoHint: "Upload photos on the Experience page.",
     skillsTitle: "Skill matrix",
     skillsHint:
-      "Years are computed from your project references; overlapping projects count once. Set them yourself with the slider, up to your total experience. ★ marks skills the project asks for.",
+      "Years are computed from your project references; overlapping projects count once. Set them yourself with the slider, up to your total experience. The matrix starts with the most years. ★ marks skills the project asks for.",
     skillsAuto: "Recommended selection",
     noSkills: "Add technologies to your project references to build the matrix.",
     savedTitle: "Saved CVs",

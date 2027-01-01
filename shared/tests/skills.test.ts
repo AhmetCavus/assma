@@ -33,6 +33,7 @@ const reference = (
   end: end as ExperienceReference["end"],
   contribution: "Work.",
   skills,
+  links: [],
   skillUsage: [],
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
@@ -155,17 +156,33 @@ test("the design keeps the original layout as default and replaces unknown optio
   assert.equal(cvDesignSchema.parse({ photoShape: "star" }).photoShape, "circle");
 });
 
-test("the CV matrix lists chosen skills alphabetically with the years set by hand", () => {
-  const rows = skillRows(references, "2024-12");
-  const talkBack = rows.find((row) => row.name === "TalkBack")!.years;
-  const matrix = cvMatrix(rows, ["TalkBack", "kotlin", "Unknown"], { KOTLIN: 7 }, "de");
-  assert.deepEqual(
-    matrix.map((row) => [row.name, row.years]),
-    [
-      ["Kotlin", 7],
-      ["TalkBack", talkBack],
-    ],
-  );
+test("the CV matrix lists the most years first, with the years set by hand", () => {
+  const row = (name: string, years: number, lastYear: number) => ({
+    name,
+    years,
+    projects: 1,
+    lastYear,
+  });
+  const rows = [
+    row("Android", 3, 2024),
+    row("Kotlin", 7, 2024),
+    row("Scrum", 5, 2022),
+    row("Zig", 3, 2026),
+    row("ähnlich", 3, 2024),
+  ];
+  const names = (skillYears: Record<string, number>) =>
+    cvMatrix(rows, ["Android", "scrum", "Unknown", "Zig", "ähnlich", "kotlin"], skillYears).map(
+      (entry) => [entry.name, entry.years],
+    );
+  // Equal years: the more recently used first, then by name.
+  assert.deepEqual(names({}), [
+    ["Kotlin", 7],
+    ["Scrum", 5],
+    ["Zig", 3],
+    ["ähnlich", 3],
+    ["Android", 3],
+  ]);
+  assert.deepEqual(names({ ANDROID: 8 })[0], ["Android", 8]);
 });
 
 test("work experience shows the top roles, or the chosen and added ones with their years", () => {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { identifier } from "./account.js";
 import {
+  addressLines,
   EXPERIENCE_LIMITS,
   profileInputSchema,
   referenceInputSchema,
@@ -245,7 +246,12 @@ export function normaliseSuggestions(raw: unknown): CvSuggestions {
       location: clip(profile.location, EXPERIENCE_LIMITS.location),
       email: profileInputSchema.shape.email.safeParse(email).success ? email : "",
       phone: valid(profileInputSchema.shape.phone, clip(profile.phone, EXPERIENCE_LIMITS.phone)),
-      address: clip(profile.address, EXPERIENCE_LIMITS.address),
+      address:
+        typeof profile.address === "string"
+          ? addressLines(profile.address.replace(/[^\S\r\n]+/g, " "))
+              .slice(0, EXPERIENCE_LIMITS.address)
+              .trim()
+          : "",
       website: valid(
         profileInputSchema.shape.website,
         clip(profile.website, EXPERIENCE_LIMITS.website),

@@ -641,7 +641,7 @@ function ProfileForm({
           value={values.address}
           onChange={set("address")}
           maxLength={200}
-          rows={2}
+          rows={3}
           autoComplete="street-address"
         />
       </Field>

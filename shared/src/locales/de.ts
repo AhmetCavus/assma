@@ -450,7 +450,7 @@ export const de: Copy = {
     summary: "Zusammenfassung",
     phone: "Telefon",
     address: "Adresse",
-    addressHint: "Straße, Postleitzahl und Ort.",
+    addressHint: "Straße, dann Postleitzahl und Ort in einer eigenen Zeile.",
     website: "Website oder Profil-Link",
     hobbies: "Hobbys und Interessen",
     hobbiesHint: "Mit Kommas trennen.",
@@ -1178,7 +1178,7 @@ export const de: Copy = {
     photoHint: "Fotos lädst du auf der Seite Erfahrung hoch.",
     skillsTitle: "Skill-Matrix",
     skillsHint:
-      "Die Jahre werden aus deinen Projektreferenzen berechnet; überlappende Projekte zählen einmal. Mit dem Regler setzt du sie selbst, höchstens auf deine gesamte Berufserfahrung. ★ markiert Skills, nach denen das Projekt fragt.",
+      "Die Jahre werden aus deinen Projektreferenzen berechnet; überlappende Projekte zählen einmal. Mit dem Regler setzt du sie selbst, höchstens auf deine gesamte Berufserfahrung. Die Matrix beginnt mit den meisten Jahren. ★ markiert Skills, nach denen das Projekt fragt.",
     skillsAuto: "Empfohlene Auswahl",
     noSkills: "Ergänze Technologien in deinen Projektreferenzen, um die Matrix aufzubauen.",
     savedTitle: "Gespeicherte CVs",

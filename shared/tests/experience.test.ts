@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  addressInline,
+  cvHeaderSchema,
   experienceReferenceSchema,
   formatPeriod,
   parseSkills,
@@ -48,7 +50,11 @@ test("an ongoing reference has no end, and an end may not precede the start", ()
 
 test("at most 40 distinct skills are accepted", () => {
   for (const link of ["https://not a link", "localhost", "https://user@evil.example"]) {
-    assert.equal(referenceInputSchema.safeParse({ ...reference, links: [link] }).success, false, link);
+    assert.equal(
+      referenceInputSchema.safeParse({ ...reference, links: [link] }).success,
+      false,
+      link,
+    );
   }
 
   const many = Array.from({ length: 41 }, (_, index) => `Skill ${index}`);
@@ -135,6 +141,17 @@ test("project links are completed with https, empty ones dropped and repeats kep
 test("project links are optional, so an update without them keeps the stored ones", () => {
   assert.equal(referenceInputSchema.parse(reference).links, undefined);
   assert.deepEqual(referenceInputSchema.parse({ ...reference, links: [] }).links, []);
+});
+
+test("an address keeps its lines, without empty ones, and reads on one line in a row", () => {
+  const { address } = profileInputSchema.parse({
+    address: "  Königsallee 1, \r\n\r\n 40212 Düsseldorf \nGermany\n",
+  });
+  assert.equal(address, "Königsallee 1,\n40212 Düsseldorf\nGermany");
+  assert.equal(addressInline(address), "Königsallee 1, 40212 Düsseldorf, Germany");
+  assert.equal(cvHeaderSchema.parse({ address: "A 1\n\nB" }).address, "A 1\nB");
+  assert.equal(profileInputSchema.parse({ address: "A 1, B" }).address, "A 1, B");
+  assert.equal(profileInputSchema.safeParse({ address: "x".repeat(201) }).success, false);
 });
 
 test("a project link must be a web address, and a reference takes at most ten", () => {

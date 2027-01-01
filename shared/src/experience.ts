@@ -127,6 +127,20 @@ const referenceLinksSchema = z
   .pipe(z.array(referenceLinkSchema).max(EXPERIENCE_LIMITS.linksPerReference, "too_many"))
   .transform((links) => [...new Set(links)]);
 
+/** Trimmed address lines without empty ones, separated by "\n". */
+export function addressLines(address: string): string {
+  return address
+    .split(/\r\n?|\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** The address on one line, for a row of contact details; a comma ending a line is not doubled. */
+export function addressInline(address: string): string {
+  return address.replace(/\s*,?\s*\n\s*/g, ", ");
+}
+
 export const profileInputSchema = z.object({
   name: text(EXPERIENCE_LIMITS.name).default(""),
   headline: text(EXPERIENCE_LIMITS.headline).default(""),
@@ -138,8 +152,12 @@ export const profileInputSchema = z.object({
     .max(EXPERIENCE_LIMITS.phone)
     .regex(/^[+\d][\d\s()/.-]*$|^$/, "invalid_phone")
     .default(""),
-  /** Postal address, one or two lines. */
-  address: z.string().trim().max(EXPERIENCE_LIMITS.address).default(""),
+  /** Postal address, one line per part. */
+  address: z
+    .string()
+    .transform(addressLines)
+    .pipe(z.string().max(EXPERIENCE_LIMITS.address))
+    .default(""),
   website: website.default(""),
   summary: text(EXPERIENCE_LIMITS.summary).default(""),
   certificates: z.array(certificateSchema).max(EXPERIENCE_LIMITS.certificates).default([]),
